@@ -9,11 +9,16 @@ const esc = (s) =>
         c
       ],
   );
+const accountsKey = "speakup-accounts-v1";
+const userKey = "speakup-user-v1";
+let currentUser = localStorage.getItem(userKey);
+let authMode = "login";
 let state = { sessions: [], plan: null };
-try {
-  const s = JSON.parse(localStorage.getItem("speakup-v1"));
-  if (s && Array.isArray(s.sessions)) state = s;
-} catch {}
+if (currentUser && !readAccounts()[currentUser]) {
+  currentUser = null;
+  localStorage.removeItem(userKey);
+}
+if (currentUser) loadUserState(currentUser);
 let route = "dashboard",
   round = "HR",
   topicIndex = 0,
@@ -54,9 +59,55 @@ function toast(message) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => ($("#toast").style.display = "none"), 3500);
 }
+function readAccounts() {
+  try {
+    const accounts = JSON.parse(localStorage.getItem(accountsKey) || "{}");
+    return accounts && typeof accounts === "object" && !Array.isArray(accounts)
+      ? accounts
+      : {};
+  } catch {
+    toast("Saved account data could not be read. Clear this site's browser storage and try again.");
+    return {};
+  }
+}
+function loadUserState(email) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`speakup-v1:${email}`) || "null");
+    state =
+      saved && Array.isArray(saved.sessions)
+        ? { sessions: saved.sessions, plan: saved.plan || null }
+        : { sessions: [], plan: null };
+  } catch {
+    state = { sessions: [], plan: null };
+    toast("Saved progress could not be read. New progress can still be saved.");
+  }
+}
+function passwordHash(password, salt) {
+  const bytes = Uint8Array.from(atob(salt), (character) =>
+    character.charCodeAt(0),
+  );
+  return crypto.subtle
+    .importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, [
+      "deriveBits",
+    ])
+    .then((key) =>
+      crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt: bytes, iterations: 120000, hash: "SHA-256" },
+        key,
+        256,
+      ),
+    )
+    .then((bits) =>
+      btoa(String.fromCharCode(...new Uint8Array(bits))),
+    );
+}
+function authPage() {
+  const signup = authMode === "signup";
+  return `<section class="auth-page"><div class="auth-art"><span class="pill">✧ &nbsp; Your space to grow</span><h1>Find your voice.<br><em>One step at a time.</em></h1><p>Sign in to keep your speaking practice and growth plan together on this device.</p><div class="auth-art-note">A little practice. A clearer answer. A more confident you.</div></div><div class="card auth-card"><div class="eyebrow">${signup ? "GET STARTED" : "WELCOME BACK"}</div><h2>${signup ? "Create your account" : "Sign in to SpeakUp"}</h2><p>${signup ? "Start building confidence, one conversation at a time." : "Pick up where your practice left off."}</p><form id="auth-form"><label for="auth-email">Email address</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="${signup ? "8" : "1"}" required placeholder="${signup ? "At least 8 characters" : "Your password"}">${signup ? '<label for="auth-confirm">Confirm password</label><input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">' : ""}<p class="auth-error" id="auth-error" role="alert"></p><button class="primary wide" type="submit">${signup ? "Create account" : "Sign in"}</button></form><p class="auth-switch">${signup ? "Already have an account?" : "New to SpeakUp?"} <a href="#${signup ? "login" : "signup"}">${signup ? "Sign in" : "Create an account"}</a></p><p class="auth-demo-note">Prototype accounts are stored only in this browser. Do not use a password you use elsewhere.</p></div></section>`;
+}
 function save() {
   try {
-    localStorage.setItem("speakup-v1", JSON.stringify(state));
+    localStorage.setItem(`speakup-v1:${currentUser}`, JSON.stringify(state));
   } catch {
     toast("Storage is unavailable. Progress is saved only for this session.");
   }
@@ -262,8 +313,14 @@ function render() {
     recognition = null;
   }
   route = location.hash.slice(1) || "dashboard";
+  const signedIn = Boolean(currentUser);
+  if (!signedIn) {
+    authMode = route === "signup" ? "signup" : "login";
+    route = "auth";
+  }
   if (
     ![
+      "auth",
       "dashboard",
       "speaking",
       "interview",
@@ -274,6 +331,10 @@ function render() {
     ].includes(route)
   )
     route = "dashboard";
+  $(".nav-links").hidden = !signedIn;
+  $(".menu-button").hidden = !signedIn;
+  $(".nav-cta").hidden = !signedIn;
+  $("#signout").hidden = !signedIn;
   document.querySelectorAll(".nav-links a").forEach((a) => {
     let active = a.hash === "#" + route;
     a.classList.toggle("active", active);
@@ -283,6 +344,7 @@ function render() {
   $(".nav-links").classList.remove("open");
   $(".menu-button").setAttribute("aria-expanded", "false");
   app.innerHTML = {
+    auth: authPage,
     dashboard,
     speaking: () => practice(),
     interview: () => practice(true),
@@ -291,11 +353,65 @@ function render() {
     plan,
     progress,
   }[route]();
-  document.title = `${{ dashboard: "Find your voice", speaking: "Speaking practice", interview: "Mock interview", bridge: "Hindi Bridge", dna: "Communication DNA", plan: "Growth plan", progress: "Your progress" }[route]} · SpeakUp AI`;
+  document.title = `${{ auth: authMode === "signup" ? "Create your account" : "Sign in", dashboard: "Find your voice", speaking: "Speaking practice", interview: "Mock interview", bridge: "Hindi Bridge", dna: "Communication DNA", plan: "Growth plan", progress: "Your progress" }[route]} · SpeakUp AI`;
   bind();
 }
 // 4. Connect buttons and forms to their actions after a page renders.
 function bind() {
+  if ($("#auth-form"))
+    $("#auth-form").onsubmit = async (event) => {
+      event.preventDefault();
+      const email = $("#auth-email").value.trim().toLowerCase();
+      const password = $("#auth-password").value;
+      const accounts = readAccounts();
+      const error = $("#auth-error");
+      try {
+        if (authMode === "signup") {
+          if (password !== $("#auth-confirm").value) {
+            error.textContent = "The passwords do not match.";
+            return;
+          }
+          if (accounts[email]) {
+            error.textContent = "An account with this email already exists. Sign in instead.";
+            return;
+          }
+          const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+          const salt = btoa(String.fromCharCode(...saltBytes));
+          const hash = await passwordHash(password, salt);
+          accounts[email] = { salt, hash };
+          localStorage.setItem(accountsKey, JSON.stringify(accounts));
+          if (Object.keys(accounts).length === 1) {
+            const previous = localStorage.getItem("speakup-v1");
+            if (previous) {
+              localStorage.setItem(`speakup-v1:${email}`, previous);
+              localStorage.removeItem("speakup-v1");
+            }
+          }
+        } else {
+          const account = accounts[email];
+          if (!account || (await passwordHash(password, account.salt)) !== account.hash) {
+            error.textContent = "Email or password is incorrect.";
+            return;
+          }
+        }
+        currentUser = email;
+        localStorage.setItem(userKey, email);
+        loadUserState(email);
+        history.replaceState(null, "", "#dashboard");
+        render();
+      } catch {
+        error.textContent =
+          "Sign-in storage is unavailable. Open the app on localhost and try again.";
+      }
+    };
+  if ($("#signout"))
+    $("#signout").onclick = () => {
+      localStorage.removeItem(userKey);
+      currentUser = null;
+      state = { sessions: [], plan: null };
+      history.replaceState(null, "", "#login");
+      render();
+    };
   document.querySelectorAll("[data-round]").forEach(
     (b) =>
       (b.onclick = () => {

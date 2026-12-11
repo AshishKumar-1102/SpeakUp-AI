@@ -31,13 +31,15 @@ PrepPilot starter. Do not paste the new JavaScript below the old JavaScript.
 
 ## 3. Try it
 
-1. Choose Speaking. Type an answer of at least eight words and get practice feedback.
-2. Choose Progress. Your session appears in the history.
-3. Refresh the page. Your session should still be there.
-4. Choose Interview and switch between HR, Internship and Technical.
-5. Choose Growth Plan, enter a goal, and tick off a task. Refresh to check it saved.
-6. Choose Hindi Bridge, select an example, and press Bridge it.
-7. On Progress, turn on Explore sample progress to see the sample chart.
+1. Create an account with your email and password. Sign out, then sign in again
+   with those credentials to return to your account.
+2. Choose Speaking. Type an answer of at least eight words and get practice feedback.
+3. Choose Progress. Your session appears in the history.
+4. Refresh the page. Your session should still be there.
+5. Choose Interview and switch between HR, Internship and Technical.
+6. Choose Growth Plan, enter a goal, and tick off a task. Refresh to check it saved.
+7. Choose Hindi Bridge, select an example, and press Bridge it.
+8. On Progress, turn on Explore sample progress to see the sample chart.
    Sample records stay separate from your own saved sessions.
 
 ## 4. Make your first edit
@@ -47,8 +49,9 @@ In script.js, find the dashboard() function to edit the homepage heading and tex
 Find topics to edit speaking prompts and questions to edit interview questions.
 Find dayTasks to edit the seven-day checklist.
 
-The different screens live inside script.js. The browser changes screens when the
-address ends in #speaking, #interview, #bridge, #dna, #plan or #progress.
+The different screens live inside script.js. Signed-in users can navigate with
+the address endings #speaking, #interview, #bridge, #dna, #plan or #progress.
+The #login and #signup screens are available before sign-in.
 
 ## 5. What works, and what is still a demo
 
@@ -61,15 +64,18 @@ address ends in #speaking, #interview, #bridge, #dna, #plan or #progress.
   Custom text translation needs a real AI service.
 - Communication DNA displays an explicitly labelled illustrative profile.
 - Growth Plan uses a fixed seven-day template with your chosen goal.
-- Progress is saved in this browser using localStorage, not in an online database.
-  The published site and localhost have separate saved progress. Clearing browser
-  storage may remove it. There is no student login or cross-device sync yet.
+- Sign-up and sign-in use browser-only prototype accounts. Passwords are stored as
+  salted hashes, and practice progress is separated by account in localStorage.
+  Accounts cannot be used on another device or browser, and clearing browser
+  storage removes them. This is not production authentication; do not use a
+  password you use elsewhere.
 
 ## 6. Next stage for the full AI project
 
-Add a backend that calls an AI service, then connect the feedback and translation
-forms to it. Store API keys only on that backend, never in script.js. After that,
-add student accounts and a database for progress across devices.
+Replace the prototype sign-in with a trusted authentication provider and a
+backend/database for secure accounts and progress across devices. Add a backend
+that calls an AI service, then connect the feedback and translation forms to it.
+Store API keys only on that backend, never in script.js.
 
 ## Checks
 
