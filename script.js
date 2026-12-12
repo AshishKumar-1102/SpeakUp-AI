@@ -196,7 +196,7 @@ function authPage() {
       <div class="eyebrow">${signup ? "GET STARTED" : "WELCOME BACK"}</div>
       <h2>${signup ? "Create your account" : "Sign in to SpeakUp"}</h2>
       <p>${signup ? "Start building confidence, one conversation at a time." : "Pick up where your practice left off."}</p>
-      <button class="secondary wide google-button" id="google-signin" type="button"><span class="google-g" aria-hidden="true">G</span>Continue with Google</button>
+      <button class="secondary wide google-button" id="google-signin" type="button"><svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.73 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.14-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6c4.51-4.18 7.07-10.34 7.07-17.65z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.12.77-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.86.92 7.49 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.13 1.43-4.87 2.28-8.18 2.28-6.27 0-11.58-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>${signup ? "Sign Up with Google" : "Log In with Google"}</button>
       <div class="auth-divider"><span>or continue with email</span></div>
       ${emailForm}
       <p class="auth-error" id="auth-error" role="alert"></p>

@@ -399,12 +399,27 @@ button.primary:hover {
   font-size: 14px;
 }
 .google-button {
-  min-height: 48px;
-  color: var(--ink);
+  min-height: 56px;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 3px #3c404333;
+  color: #3c4043;
+  font-family: Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  gap: 12px;
+  letter-spacing: 0.25px;
 }
-.google-g {
-  font: 700 20px Arial, sans-serif;
-  color: #4285f4;
+.google-button:hover {
+  border-color: #d2e3fc;
+  background: #f8faff;
+  box-shadow: 0 2px 4px #3c404333;
+}
+.google-logo {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
 }
 .auth-divider {
   display: flex;
