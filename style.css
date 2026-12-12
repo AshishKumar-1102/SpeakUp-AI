@@ -160,6 +160,20 @@ button.primary:hover {
   white-space: nowrap;
   font-size: 14px;
 }
+.auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.nav-auth-link {
+  padding: 10px 18px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.nav-auth-link[aria-current="page"] {
+  box-shadow: 0 0 0 2px var(--purple) inset;
+}
 .nav-signout {
   padding: 9px 18px;
   white-space: nowrap;
@@ -358,6 +372,21 @@ button.primary:hover {
   border-left: 3px solid var(--pink);
   color: var(--purple);
   font: 20px var(--serif);
+}
+.auth-hero-art {
+  width: 100%;
+  max-width: 470px;
+  justify-self: end;
+  overflow: hidden;
+  border-radius: 28px;
+  background: white;
+  box-shadow: 0 18px 55px #51446f20;
+}
+.auth-hero-art img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
 }
 .auth-card {
   padding: 36px;
@@ -985,6 +1014,13 @@ footer {
     padding: 9px 14px;
     font-size: 12px;
   }
+  .auth-actions {
+    gap: 8px;
+  }
+  .nav-auth-link {
+    padding: 9px 13px;
+    font-size: 13px;
+  }
   .brand {
     font-size: 23px;
   }
@@ -1092,6 +1128,10 @@ footer {
   .auth-page {
     gap: 10px;
     padding-top: 30px;
+  }
+  .auth-hero-art {
+    width: min(100%, 430px);
+    justify-self: center;
   }
   .auth-art {
     padding: 0;

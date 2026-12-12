@@ -205,6 +205,19 @@ function authPage() {
     </div>
   </section>`;
 }
+function authLandingPage() {
+  return `<section class="auth-page auth-landing">
+    <div class="auth-art">
+      <span class="pill">✧ &nbsp; Your space to grow</span>
+      <h1>Find your voice.<br><em>One step at a time.</em></h1>
+      <p>Practise speaking, prepare for interviews, and build confidence — one answer at a time.</p>
+      <div class="auth-art-note">A little practice. A clearer answer. A more confident you.</div>
+    </div>
+    <div class="auth-hero-art">
+      <img src="hero.png" alt="A college student practising speaking, with a notebook and campus in the background">
+    </div>
+  </section>`;
+}
 async function save() {
   if (usesFirebaseAuth) {
     await firebaseAuth.savePlan(currentUser, state.plan);
@@ -429,10 +442,11 @@ function render() {
   const signedIn = Boolean(currentUser);
   if (!signedIn) {
     authMode = route === "signup" ? "signup" : "login";
-    route = "auth";
+    route = route === "login" || route === "signup" ? "auth" : "landing";
   }
   if (
     ![
+      "landing",
       "auth",
       "dashboard",
       "speaking",
@@ -448,15 +462,22 @@ function render() {
   $(".menu-button").hidden = !signedIn;
   $(".nav-cta").hidden = !signedIn;
   $("#signout").hidden = !signedIn;
+  $("#auth-actions").hidden = signedIn;
   document.querySelectorAll(".nav-links a").forEach((a) => {
     let active = a.hash === "#" + route;
     a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  document.querySelectorAll(".auth-actions a").forEach((a) => {
+    const active = route === "auth" && a.hash === `#${authMode}`;
+    if (active) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
   $(".nav-links").classList.remove("open");
   $(".menu-button").setAttribute("aria-expanded", "false");
   app.innerHTML = {
+    landing: authLandingPage,
     auth: authPage,
     dashboard,
     speaking: () => practice(),
@@ -466,7 +487,7 @@ function render() {
     plan,
     progress,
   }[route]();
-  document.title = `${{ auth: authMode === "signup" ? "Create your account" : "Sign in", dashboard: "Find your voice", speaking: "Speaking practice", interview: "Mock interview", bridge: "Hindi Bridge", dna: "Communication DNA", plan: "Growth plan", progress: "Your progress" }[route]} · SpeakUp AI`;
+  document.title = `${{ landing: "Find your voice", auth: authMode === "signup" ? "Create your account" : "Sign in", dashboard: "Find your voice", speaking: "Speaking practice", interview: "Mock interview", bridge: "Hindi Bridge", dna: "Communication DNA", plan: "Growth plan", progress: "Your progress" }[route]} · SpeakUp AI`;
   bind();
 }
 // 4. Connect buttons and forms to their actions after a page renders.
@@ -610,7 +631,7 @@ function bind() {
         firebaseStateOwner = null;
         firebaseStateLoad = null;
         state = { sessions: [], plan: null };
-        history.replaceState(null, "", "#login");
+        history.replaceState(null, "", "#home");
         render();
       } catch (failure) {
         toast(authErrorMessage(failure));
@@ -897,8 +918,12 @@ if (usesFirebaseAuth) {
       firebaseStateOwner = null;
       firebaseStateLoad = null;
       state = { sessions: [], plan: null };
-      if (location.hash !== "#login" && location.hash !== "#signup")
-        history.replaceState(null, "", "#login");
+      if (
+        location.hash !== "#login" &&
+        location.hash !== "#signup" &&
+        location.hash !== "#home"
+      )
+        history.replaceState(null, "", "#home");
       render();
     },
     (error) => toast(authErrorMessage(error)),

@@ -91,9 +91,10 @@ Gradle plugin and the Android Firebase SDKs.
 
 ## 6. Try it
 
-1. Create an account with your email address and password.
-2. Sign out, then sign in with the same email/password or choose Continue with
-   Google.
+1. From the landing page, choose Register in the top navigation to create an
+   account with your email address and password.
+2. Sign out, then choose Sign in in the top navigation to return with the same
+   email/password or Continue with Google.
 3. Choose Speaking. Type an answer of at least eight words and get practice feedback.
 4. Choose Progress. Your session appears in the history.
 5. Refresh the page. Your session should still be there.
