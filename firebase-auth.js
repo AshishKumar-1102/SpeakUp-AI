@@ -50,6 +50,7 @@
           : window.firebase.initializeApp(config);
         return {
           auth: app.auth(),
+          authSdk: window.firebase.auth,
           db: app.firestore(),
           firestore: window.firebase.firestore,
         };
@@ -69,6 +70,9 @@
   window.speakUpFirebaseAuth = {
     configured,
     environmentSupported,
+    async prepare() {
+      await getFirebase();
+    },
     async signUp(email, password) {
       const { auth } = await getFirebase();
       const result = await auth.createUserWithEmailAndPassword(email, password);
@@ -77,6 +81,13 @@
     async signIn(email, password) {
       const { auth } = await getFirebase();
       const result = await auth.signInWithEmailAndPassword(email, password);
+      return result.user;
+    },
+    async signInWithGoogle() {
+      const { auth, authSdk } = await getFirebase();
+      const provider = new authSdk.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      const result = await auth.signInWithPopup(provider);
       return result.user;
     },
     async sendPasswordReset(email) {

@@ -44,17 +44,18 @@ key in this project.
 
 The following project setup is complete:
 
-- Email/Password is enabled and is the only sign-in method shown by this app.
-- Google and Phone remain enabled in Firebase Console, but their sign-in
-  options have been removed from the web app.
-- `localhost`, `speakup-ai-1add4.firebaseapp.com`, and
+- Email/Password and Google are enabled and offered by this app. Google sign-in
+  shows Google's account chooser each time.
+- Phone remains enabled in Firebase Console but is not offered by the web app.
+- `localhost`, `127.0.0.1`, `speakup-ai-1add4.firebaseapp.com`, and
   `speakup-ai-1add4.web.app` are authorized domains.
 - Cloud Firestore Standard is provisioned in `asia-south1` (Mumbai).
 - Android app `com.speakupai.app` is registered in the same project.
 
-Email/password registration, sign-in, and password-reset email use Firebase
-Authentication. Users who previously signed in only with Google or Phone need
-an Email/Password provider linked to their Firebase account to use this app.
+Email/password registration, sign-in, Google sign-in, and password-reset email
+use Firebase Authentication. Users who previously signed in only with Phone
+need an Email/Password provider linked to their Firebase account to use this
+app.
 
 Browser-only demo accounts and progress created before Firebase was configured
 are not imported automatically. They remain in this browser's local storage.
@@ -91,7 +92,8 @@ Gradle plugin and the Android Firebase SDKs.
 ## 6. Try it
 
 1. Create an account with your email address and password.
-2. Sign out, then sign in again with the same email address and password.
+2. Sign out, then sign in with the same email/password or choose Continue with
+   Google.
 3. Choose Speaking. Type an answer of at least eight words and get practice feedback.
 4. Choose Progress. Your session appears in the history.
 5. Refresh the page. Your session should still be there.
@@ -123,9 +125,9 @@ The #login and #signup screens are available before sign-in.
   Custom text translation needs a real AI service.
 - Communication DNA displays an explicitly labelled illustrative profile.
 - Growth Plan uses a fixed seven-day template with your chosen goal.
-- With Firebase configured, email/password authentication uses Firebase. Forgot
-  password sends a Firebase reset email. Sessions and the growth plan sync
-  through Firestore, scoped to the signed-in UID.
+- With Firebase configured, email/password and Google authentication use
+  Firebase. Forgot password sends a Firebase reset email. Sessions and the
+  growth plan sync through Firestore, scoped to the signed-in UID.
 - Without Firebase config, sign-up and sign-in use browser-only demo accounts.
   Their passwords are salted and hashed, but accounts cannot be shared across
   devices and clearing browser storage removes them. Do not reuse another
@@ -142,6 +144,6 @@ prototype Firestore rules before sharing the app broadly.
 JavaScript syntax and browser checks cover the email form, local demo
 sign-up/sign-in, saved practice, growth-plan persistence, and sample progress
 separation. The Firestore Rules Playground confirmed same-UID access and denied
-access for a different UID. Firebase email/password sign-in and password-reset
-delivery still need live account testing. The Cloud preview service failed
-during the original site build.
+access for a different UID. Google sign-in was verified on localhost;
+email/password sign-in and password-reset delivery still need live account
+testing. The Cloud preview service failed during the original site build.

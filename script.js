@@ -143,6 +143,8 @@ function authErrorMessage(error) {
     "auth/weak-password": "Choose a password with at least 8 characters.",
     "auth/too-many-requests":
       "Too many attempts. Wait a little while and try again.",
+    "auth/popup-closed-by-user": "Google sign-in was cancelled.",
+    "auth/popup-blocked": "Allow pop-ups for this site and try Google sign-in again.",
     "auth/operation-not-allowed":
       "This sign-in method is not enabled in Firebase Authentication yet.",
     "auth/unauthorized-domain":
@@ -194,10 +196,12 @@ function authPage() {
       <div class="eyebrow">${signup ? "GET STARTED" : "WELCOME BACK"}</div>
       <h2>${signup ? "Create your account" : "Sign in to SpeakUp"}</h2>
       <p>${signup ? "Start building confidence, one conversation at a time." : "Pick up where your practice left off."}</p>
+      <button class="secondary wide google-button" id="google-signin" type="button"><span class="google-g" aria-hidden="true">G</span>Continue with Google</button>
+      <div class="auth-divider"><span>or continue with email</span></div>
       ${emailForm}
       <p class="auth-error" id="auth-error" role="alert"></p>
       <p class="auth-switch">${signup ? "Already have an account?" : "New to SpeakUp?"} <a href="#${signup ? "login" : "signup"}">${signup ? "Sign in" : "Create an account"}</a></p>
-      <p class="auth-demo-note">${usesFirebaseAuth ? "Firebase handles sign-in and syncs practice progress across devices." : "Demo mode: accounts stay in this browser. Firebase is needed for password reset."}</p>
+      <p class="auth-demo-note">${usesFirebaseAuth ? "Firebase handles sign-in and syncs practice progress across devices." : "Demo mode: accounts stay in this browser. Firebase is needed for Google sign-in and password reset."}</p>
     </div>
   </section>`;
 }
@@ -530,6 +534,42 @@ function bind() {
           : "Sign-in storage is unavailable. Open the app on localhost and try again.";
       } finally {
         submit.disabled = false;
+      }
+    };
+  }
+  if ($("#google-signin")) {
+    const button = $("#google-signin");
+    if (usesFirebaseAuth) {
+      button.disabled = true;
+      firebaseAuth
+        .prepare()
+        .then(() => {
+          if (button.isConnected) button.disabled = false;
+        })
+        .catch((failure) => {
+          if (button.isConnected) {
+            button.disabled = false;
+            $("#auth-error").textContent = authErrorMessage(failure);
+          }
+        });
+    }
+    button.onclick = async () => {
+      const error = $("#auth-error");
+      error.textContent = "";
+      error.dataset.type = "error";
+      button.disabled = true;
+      try {
+        if (!usesFirebaseAuth) {
+          error.textContent =
+            "Google sign-in is unavailable in local demo mode. Complete the Firebase setup in START-HERE.md.";
+          return;
+        }
+        const user = await firebaseAuth.signInWithGoogle();
+        await setSignedIn(user);
+      } catch (failure) {
+        error.textContent = authErrorMessage(failure);
+      } finally {
+        button.disabled = false;
       }
     };
   }
