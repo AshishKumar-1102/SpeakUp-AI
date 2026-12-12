@@ -1,4 +1,6 @@
 // 1. Find HTML elements and load progress saved in this browser.
+const firebaseAuth = window.speakUpFirebaseAuth;
+const usesFirebaseAuth = firebaseAuth.configured;
 const app = document.querySelector("#app");
 const $ = (s) => document.querySelector(s);
 const esc = (s) =>
@@ -11,14 +13,17 @@ const esc = (s) =>
   );
 const accountsKey = "speakup-accounts-v1";
 const userKey = "speakup-user-v1";
-let currentUser = localStorage.getItem(userKey);
+let currentUser = usesFirebaseAuth ? null : localStorage.getItem(userKey);
 let authMode = "login";
+let authMethod = "email";
 let state = { sessions: [], plan: null };
-if (currentUser && !readAccounts()[currentUser]) {
+let firebaseStateOwner = null;
+let firebaseStateLoad = null;
+if (!usesFirebaseAuth && currentUser && !readAccounts()[currentUser]) {
   currentUser = null;
   localStorage.removeItem(userKey);
 }
-if (currentUser) loadUserState(currentUser);
+if (!usesFirebaseAuth && currentUser) loadUserState(currentUser);
 let route = "dashboard",
   round = "HR",
   topicIndex = 0,
@@ -72,7 +77,16 @@ function readAccounts() {
 }
 function loadUserState(email) {
   try {
-    const saved = JSON.parse(localStorage.getItem(`speakup-v1:${email}`) || "null");
+    const key = `speakup-v1:${email}`;
+    let raw = localStorage.getItem(key);
+    if (!raw) {
+      raw = localStorage.getItem("speakup-v1");
+      if (raw) {
+        localStorage.setItem(key, raw);
+        localStorage.removeItem("speakup-v1");
+      }
+    }
+    const saved = JSON.parse(raw || "null");
     state =
       saved && Array.isArray(saved.sessions)
         ? { sessions: saved.sessions, plan: saved.plan || null }
@@ -81,6 +95,81 @@ function loadUserState(email) {
     state = { sessions: [], plan: null };
     toast("Saved progress could not be read. New progress can still be saved.");
   }
+}
+async function setSignedIn(userOrEmail) {
+  const userId = usesFirebaseAuth ? userOrEmail?.uid : userOrEmail;
+  if (!userId) throw new Error("The account did not provide a user ID.");
+  currentUser = usesFirebaseAuth ? userId : userId.toLowerCase();
+  if (usesFirebaseAuth && firebaseStateOwner !== currentUser) {
+    let pending = firebaseStateLoad;
+    if (!pending || pending.uid !== currentUser) {
+      pending = {
+        uid: currentUser,
+        promise: firebaseAuth.loadProgress(currentUser),
+      };
+      firebaseStateLoad = pending;
+    }
+    try {
+      const loaded = await pending.promise;
+      if (currentUser === pending.uid) {
+        state = loaded;
+        firebaseStateOwner = pending.uid;
+      }
+    } catch (failure) {
+      if (currentUser === pending.uid) {
+        state = { sessions: [], plan: null };
+        toast(firebaseDataErrorMessage(failure));
+      }
+    } finally {
+      if (firebaseStateLoad === pending) firebaseStateLoad = null;
+    }
+  } else if (!usesFirebaseAuth) {
+    localStorage.setItem(userKey, currentUser);
+    loadUserState(currentUser);
+  }
+  history.replaceState(null, "", "#dashboard");
+  render();
+}
+function authErrorMessage(error) {
+  const messages = {
+    "auth/email-already-in-use":
+      "An account with this email already exists. Sign in instead.",
+    "auth/invalid-email": "Enter a valid email address.",
+    "auth/invalid-credential":
+      "Email or password is incorrect. Use “Forgot password?” to reset it.",
+    "auth/wrong-password":
+      "Email or password is incorrect. Use “Forgot password?” to reset it.",
+    "auth/user-not-found":
+      "Email or password is incorrect. Check your details or create an account.",
+    "auth/weak-password": "Choose a password with at least 8 characters.",
+    "auth/too-many-requests":
+      "Too many attempts. Wait a little while and try again.",
+    "auth/popup-closed-by-user": "Google sign-in was cancelled.",
+    "auth/popup-blocked": "Allow pop-ups for this site and try Google sign-in again.",
+    "auth/operation-not-allowed":
+      "This sign-in method is not enabled in Firebase Authentication yet.",
+    "auth/unauthorized-domain":
+      "Add this site’s domain to Firebase Authentication’s authorized domains.",
+    "auth/network-request-failed":
+      "Could not reach Firebase. Check your internet connection and try again.",
+    "auth/invalid-phone-number": "Enter a valid phone number in international format.",
+    "auth/invalid-verification-code":
+      "That verification code is incorrect. Check it and try again.",
+    "auth/code-expired": "That verification code expired. Request a new one.",
+    "auth/captcha-check-failed":
+      "Phone verification could not confirm this browser. Try the reCAPTCHA again.",
+    "auth/missing-phone-number": "Enter your phone number first.",
+    "auth/quota-exceeded":
+      "Firebase's phone SMS quota has been reached. The Spark plan currently allows 10 SMS per day.",
+  };
+  return messages[error?.code] || error?.message || "Authentication failed. Please try again.";
+}
+function firebaseDataErrorMessage(error) {
+  if (error?.code === "permission-denied")
+    return "Firestore denied access. Check that the project's Firestore rules are deployed.";
+  if (error?.code === "unavailable" || error?.code === "auth/network-request-failed")
+    return "Could not sync with Firebase. Check your internet connection and try again.";
+  return `Could not sync your progress with Firebase. ${error?.message || "Please try again."}`;
 }
 function passwordHash(password, salt) {
   const bytes = Uint8Array.from(atob(salt), (character) =>
@@ -103,13 +192,21 @@ function passwordHash(password, salt) {
 }
 function authPage() {
   const signup = authMode === "signup";
-  return `<section class="auth-page"><div class="auth-art"><span class="pill">✧ &nbsp; Your space to grow</span><h1>Find your voice.<br><em>One step at a time.</em></h1><p>Sign in to keep your speaking practice and growth plan together on this device.</p><div class="auth-art-note">A little practice. A clearer answer. A more confident you.</div></div><div class="card auth-card"><div class="eyebrow">${signup ? "GET STARTED" : "WELCOME BACK"}</div><h2>${signup ? "Create your account" : "Sign in to SpeakUp"}</h2><p>${signup ? "Start building confidence, one conversation at a time." : "Pick up where your practice left off."}</p><form id="auth-form"><label for="auth-email">Email address</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="${signup ? "8" : "1"}" required placeholder="${signup ? "At least 8 characters" : "Your password"}">${signup ? '<label for="auth-confirm">Confirm password</label><input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">' : ""}<p class="auth-error" id="auth-error" role="alert"></p><button class="primary wide" type="submit">${signup ? "Create account" : "Sign in"}</button></form><p class="auth-switch">${signup ? "Already have an account?" : "New to SpeakUp?"} <a href="#${signup ? "login" : "signup"}">${signup ? "Sign in" : "Create an account"}</a></p><p class="auth-demo-note">Prototype accounts are stored only in this browser. Do not use a password you use elsewhere.</p></div></section>`;
+  const emailForm = `<form id="auth-form"><label for="auth-email">Email address</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="${signup ? "8" : "1"}" required placeholder="${signup ? "At least 8 characters" : "Your password"}">${signup ? '<label for="auth-confirm">Confirm password</label><input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">' : '<button class="text-button forgot-password" id="forgot-password" type="button">Forgot password?</button>'}<button class="primary wide" type="submit">${signup ? "Create account" : "Sign in"}</button></form>`;
+  const phoneForm = `<div class="phone-auth"><p class="phone-auth-note">New numbers are registered after verification. Enter your number with the country code, such as +91.</p><p class="phone-auth-note">For development, use Firebase test phone numbers. Real SMS verification requires a deployed authorized domain.</p><label for="auth-phone">Phone number</label><input id="auth-phone" name="phone" type="tel" autocomplete="tel" required maxlength="24" placeholder="+91 98765 43210"><div id="recaptcha-container"></div><button class="primary wide" id="phone-send" type="button">Send verification code</button><div id="phone-code-step" hidden><label for="phone-code">Verification code</label><input id="phone-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code"><button class="primary wide" id="phone-verify" type="button">Verify and sign in</button><button class="text-button" id="phone-change" type="button">Change phone number</button></div></div>`;
+  return `<section class="auth-page"><div class="auth-art"><span class="pill">✧ &nbsp; Your space to grow</span><h1>Find your voice.<br><em>One step at a time.</em></h1><p>Sign in to keep your speaking practice and growth plan together ${usesFirebaseAuth ? "across your devices." : "on this device."}</p><div class="auth-art-note">A little practice. A clearer answer. A more confident you.</div></div><div class="card auth-card"><div class="eyebrow">${signup ? "GET STARTED" : "WELCOME BACK"}</div><h2>${signup ? "Create your account" : "Sign in to SpeakUp"}</h2><p>${signup ? "Start building confidence, one conversation at a time." : "Pick up where your practice left off."}</p><button class="secondary wide google-button" id="google-signin" type="button"><span class="google-g" aria-hidden="true">G</span>Continue with Google</button><div class="auth-divider"><span>or continue with</span></div><div class="auth-method-switch"><button class="${authMethod === "email" ? "active" : ""}" id="use-email" type="button" aria-pressed="${authMethod === "email"}">Email</button><button class="${authMethod === "phone" ? "active" : ""}" id="use-phone" type="button" aria-pressed="${authMethod === "phone"}">Phone</button></div>${authMethod === "email" ? emailForm : phoneForm}<p class="auth-error" id="auth-error" role="alert"></p><p class="auth-switch">${signup ? "Already have an account?" : "New to SpeakUp?"} <a href="#${signup ? "login" : "signup"}">${signup ? "Sign in" : "Create an account"}</a></p><p class="auth-demo-note">${usesFirebaseAuth ? "Firebase handles sign-in and syncs practice progress across devices." : "Demo mode: accounts stay in this browser. Firebase is needed for Google, phone sign-in, and password reset."}</p></div></section>`;
 }
-function save() {
+async function save() {
+  if (usesFirebaseAuth) {
+    await firebaseAuth.savePlan(currentUser, state.plan);
+    return true;
+  }
   try {
     localStorage.setItem(`speakup-v1:${currentUser}`, JSON.stringify(state));
+    return true;
   } catch {
     toast("Storage is unavailable. Progress is saved only for this session.");
+    return false;
   }
 }
 function intro(label, title, description) {
@@ -132,7 +229,7 @@ function practice(interview = false) {
           )
           .join("")}</div>`
       : ""
-  }<div class="practice-columns"><div class="practice-left"><div class="card topic ${interview ? "gradient" : ""}"><div class="topic-label"><span>${interview ? round.toUpperCase() + " INTERVIEWER ASKS" : "YOUR TOPIC"}</span>${!interview ? '<button class="text-button" id="new-topic">⤨ New topic</button>' : ""}</div><h2>${interview ? "“" : ""}${q}${interview ? "”" : ""}</h2>${interview ? `<div class="chips">${questions[round].map((t, i) => `<button class="chip ${i === topicIndex ? "selected" : ""}" data-question="${i}" title="${t}">${t.length > 29 ? t.slice(0, 28) + "…" : t}</button>`).join("")}</div>` : ""}</div><form id="practice-form"><div class="card answer-card"><label class="sr-only" for="answer" style="position:absolute;clip:rect(0,0,0,0)">Your answer</label><textarea id="answer" maxlength="6000" required placeholder="${interview ? "Your answer…" : "Start speaking or typing your answer here…"}"></textarea><div class="answer-bottom"><span id="word-count">0 words · Your space to practise</span><button type="button" class="mic" id="mic" aria-label="Start voice input">${mic}</button></div></div><button class="primary wide" style="margin-top:22px" id="evaluate">✧ Get practice feedback</button></form><p class="helper">Demo mode · Rule-based writing tips, not an AI assessment.</p></div><div id="feedback" class="feedback-panel" aria-live="polite"><span class="feedback-icon" aria-hidden="true">✧</span><p>${interview ? "Your interviewer’s evaluation" : "Your feedback"} will appear here.</p><p style="font-size:13px;margin-top:8px">Every attempt is a step forward.</p></div></div></section>`;
+  }<div class="practice-columns"><div class="practice-left"><div class="card topic ${interview ? "gradient" : ""}"><div class="topic-label"><span>${interview ? round.toUpperCase() + " INTERVIEWER ASKS" : "YOUR TOPIC"}</span>${!interview ? '<button class="text-button" id="new-topic">⤨ New topic</button>' : ""}</div><h2>${interview ? "“" : ""}${q}${interview ? "”" : ""}</h2>${interview ? `<div class="chips">${questions[round].map((t, i) => `<button class="chip ${i === topicIndex ? "selected" : ""}" data-question="${i}" title="${t}">${t.length > 29 ? t.slice(0, 28) + "…" : t}</button>`).join("")}</div>` : ""}</div><form id="practice-form"><div class="card answer-card"><label class="sr-only" for="answer" style="position:absolute;clip:rect(0,0,0,0)">Your answer</label><textarea id="answer" maxlength="4000" required placeholder="${interview ? "Your answer…" : "Start speaking or typing your answer here…"}"></textarea><div class="answer-bottom"><span id="word-count">0 words · Your space to practise</span><button type="button" class="mic" id="mic" aria-label="Start voice input">${mic}</button></div></div><button class="primary wide" style="margin-top:22px" id="evaluate">✧ Get practice feedback</button></form><p class="helper">Demo mode · Rule-based writing tips, not an AI assessment.</p></div><div id="feedback" class="feedback-panel" aria-live="polite"><span class="feedback-icon" aria-hidden="true">✧</span><p>${interview ? "Your interviewer’s evaluation" : "Your feedback"} will appear here.</p><p style="font-size:13px;margin-top:8px">Every attempt is a step forward.</p></div></div></section>`;
 }
 const bridgeSamples = [
   {
@@ -234,7 +331,11 @@ const dayTasks = [
   ],
 ];
 function plan() {
-  return `<section class="page">${intro("PERSONALISED GROWTH PLAN", "Seven days to a stronger voice.", "Set a goal and make time for one small task each day. Tick off tasks as you go — your progress is saved on this device.")}<form id="plan-form" class="card plan-form"><input id="goal" aria-label="Your practice goal" required maxlength="200" placeholder="Your goal, e.g. ‘Clear my campus placement HR round’" value="${esc(state.plan?.goal || "")}"><span>Focus: Structure, Grammar, Vocabulary</span><button class="primary">✧ ${state.plan ? "Update goal" : "Generate plan"}</button></form><div id="plan-content">${planContent()}</div><p class="notice">A guided seven-day template you can follow at your own pace.</p></section>`;
+  const savedTo = usesFirebaseAuth
+    ? "your Firebase account"
+    : "this device";
+  const description = `Set a goal and make time for one small task each day. Tick off tasks as you go — your progress is saved to ${savedTo}.`;
+  return `<section class="page">${intro("PERSONALISED GROWTH PLAN", "Seven days to a stronger voice.", description)}<form id="plan-form" class="card plan-form"><input id="goal" aria-label="Your practice goal" required maxlength="200" placeholder="Your goal, e.g. ‘Clear my campus placement HR round’" value="${esc(state.plan?.goal || "")}"><span>Focus: Structure, Grammar, Vocabulary</span><button class="primary" type="submit">✧ ${state.plan ? "Update goal" : "Generate plan"}</button></form><div id="plan-content">${planContent()}</div><p class="notice">A guided seven-day template you can follow at your own pace.</p></section>`;
 }
 function planContent() {
   if (!state.plan) return "";
@@ -268,10 +369,13 @@ function streak(sessions) {
 }
 function progress() {
   let sessions = showDemo ? sampleSessions : state.sessions;
+  const storageLabel = usesFirebaseAuth
+    ? "Synced with your Firebase account"
+    : "Saved on this device";
   let avg = sessions.length
     ? Math.round(sessions.reduce((n, s) => n + s.score, 0) / sessions.length)
     : 0;
-  return `<section class="page">${intro("PROGRESS", "Every session counts.", "Your practice scores over time and a full history of what you’ve practised.")}<div class="progress-toolbar"><label><input type="checkbox" id="demo-toggle" ${showDemo ? "checked" : ""}> Explore sample progress</label><span>${showDemo ? "Illustrative sample data" : "Saved on this device"}</span>${state.sessions.length && !showDemo ? '<button class="text-button" id="clear-history">Clear my history</button>' : ""}</div><div class="stats">${[
+  return `<section class="page">${intro("PROGRESS", "Every session counts.", "Your practice scores over time and a full history of what you’ve practised.")}<div class="progress-toolbar"><label><input type="checkbox" id="demo-toggle" ${showDemo ? "checked" : ""}> Explore sample progress</label><span>${showDemo ? "Illustrative sample data" : storageLabel}</span>${state.sessions.length && !showDemo ? '<button class="text-button" id="clear-history">Clear my history</button>' : ""}</div><div class="stats">${[
     ["Sessions", sessions.length],
     ["Average score", sessions.length ? avg : "—"],
     ["Day streak", showDemo ? "0" : streak(sessions)],
@@ -358,19 +462,41 @@ function render() {
 }
 // 4. Connect buttons and forms to their actions after a page renders.
 function bind() {
-  if ($("#auth-form"))
+  document.querySelectorAll("#use-email, #use-phone").forEach((button) => {
+    button.onclick = () => {
+      if (authMethod === button.id.slice(4)) return;
+      firebaseAuth.clearPhoneVerification();
+      authMethod = button.id.slice(4);
+      render();
+    };
+  });
+  if ($("#auth-form")) {
     $("#auth-form").onsubmit = async (event) => {
       event.preventDefault();
       const email = $("#auth-email").value.trim().toLowerCase();
       const password = $("#auth-password").value;
-      const accounts = readAccounts();
       const error = $("#auth-error");
+      error.textContent = "";
+      error.dataset.type = "error";
+      const submit = $("#auth-form button[type=submit]");
+      submit.disabled = true;
       try {
         if (authMode === "signup") {
           if (password !== $("#auth-confirm").value) {
             error.textContent = "The passwords do not match.";
             return;
           }
+        }
+        if (usesFirebaseAuth) {
+          const user =
+            authMode === "signup"
+              ? await firebaseAuth.signUp(email, password)
+              : await firebaseAuth.signIn(email, password);
+          await setSignedIn(user);
+          return;
+        }
+        const accounts = readAccounts();
+        if (authMode === "signup") {
           if (accounts[email]) {
             error.textContent = "An account with this email already exists. Sign in instead.";
             return;
@@ -394,23 +520,161 @@ function bind() {
             return;
           }
         }
-        currentUser = email;
-        localStorage.setItem(userKey, email);
-        loadUserState(email);
-        history.replaceState(null, "", "#dashboard");
-        render();
-      } catch {
+        await setSignedIn(email);
+      } catch (failure) {
+        error.textContent = usesFirebaseAuth
+          ? authErrorMessage(failure)
+          : "Sign-in storage is unavailable. Open the app on localhost and try again.";
+      } finally {
+        submit.disabled = false;
+      }
+    };
+  }
+  if ($("#google-signin")) {
+    const button = $("#google-signin");
+    if (usesFirebaseAuth) {
+      button.disabled = true;
+      firebaseAuth
+        .prepare()
+        .then(() => {
+          if (button.isConnected) button.disabled = false;
+        })
+        .catch((failure) => {
+          if (button.isConnected) {
+            button.disabled = false;
+            $("#auth-error").textContent = authErrorMessage(failure);
+          }
+        });
+    }
+    $("#google-signin").onclick = async () => {
+      const error = $("#auth-error");
+      error.textContent = "";
+      error.dataset.type = "error";
+      button.disabled = true;
+      try {
+        if (!usesFirebaseAuth) {
+          error.textContent =
+            "Google sign-in is unavailable in local demo mode. Complete the Firebase setup in START-HERE.md.";
+          return;
+        }
+        const user = await firebaseAuth.signInWithGoogle();
+        await setSignedIn(user);
+      } catch (failure) {
+        error.textContent = authErrorMessage(failure);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+  if ($("#phone-send")) {
+    $("#phone-send").onclick = async () => {
+      const error = $("#auth-error");
+      const phone = $("#auth-phone");
+      error.textContent = "";
+      error.dataset.type = "error";
+      if (!usesFirebaseAuth) {
+        error.textContent = "Phone sign-in needs Firebase Authentication and an authorized domain.";
+        return;
+      }
+      if (!phone.checkValidity()) {
+        phone.reportValidity();
+        return;
+      }
+      const phoneNumber = phone.value.trim().replace(/[\s().-]/g, "");
+      if (!/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
+        error.textContent = "Enter a valid phone number in international format, including its country code.";
+        phone.focus();
+        return;
+      }
+      const button = $("#phone-send");
+      button.disabled = true;
+      try {
+        await firebaseAuth.sendPhoneCode(phoneNumber, "recaptcha-container");
+        $("#phone-code-step").hidden = false;
+        button.hidden = true;
+        phone.readOnly = true;
+        $("#phone-code").focus();
+      } catch (failure) {
+        firebaseAuth.clearPhoneVerification();
+        error.textContent = authErrorMessage(failure);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    };
+  }
+  if ($("#phone-verify")) {
+    $("#phone-verify").onclick = async () => {
+      const error = $("#auth-error");
+      const code = $("#phone-code");
+      error.textContent = "";
+      error.dataset.type = "error";
+      if (!code.checkValidity()) {
+        code.reportValidity();
+        return;
+      }
+      const button = $("#phone-verify");
+      button.disabled = true;
+      try {
+        const user = await firebaseAuth.confirmPhoneCode(code.value.trim());
+        await setSignedIn(user);
+      } catch (failure) {
+        error.textContent = authErrorMessage(failure);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    };
+  }
+  if ($("#phone-change"))
+    $("#phone-change").onclick = () => {
+      firebaseAuth.clearPhoneVerification();
+      $("#auth-error").textContent = "";
+      $("#phone-code-step").hidden = true;
+      $("#phone-send").hidden = false;
+      $("#auth-phone").readOnly = false;
+      $("#auth-phone").focus();
+    };
+  if ($("#forgot-password"))
+    $("#forgot-password").onclick = async () => {
+      const error = $("#auth-error");
+      const email = $("#auth-email").value.trim().toLowerCase();
+      error.dataset.type = "error";
+      if (!email) {
+        error.textContent = "Enter your email address above first.";
+        $("#auth-email").focus();
+        return;
+      }
+      if (!usesFirebaseAuth) {
         error.textContent =
-          "Sign-in storage is unavailable. Open the app on localhost and try again.";
+          "Password reset emails need Firebase setup. Local demo passwords cannot be recovered.";
+        return;
+      }
+      const button = $("#forgot-password");
+      button.disabled = true;
+      try {
+        await firebaseAuth.sendPasswordReset(email);
+        error.dataset.type = "success";
+        error.textContent =
+          "If an account exists for this address, Firebase will send a password reset email.";
+      } catch (failure) {
+        error.textContent = authErrorMessage(failure);
+      } finally {
+        button.disabled = false;
       }
     };
   if ($("#signout"))
-    $("#signout").onclick = () => {
-      localStorage.removeItem(userKey);
-      currentUser = null;
-      state = { sessions: [], plan: null };
-      history.replaceState(null, "", "#login");
-      render();
+    $("#signout").onclick = async () => {
+      try {
+        if (usesFirebaseAuth) await firebaseAuth.signOut();
+        else localStorage.removeItem(userKey);
+        currentUser = null;
+        firebaseStateOwner = null;
+        firebaseStateLoad = null;
+        state = { sessions: [], plan: null };
+        history.replaceState(null, "", "#login");
+        render();
+      } catch (failure) {
+        toast(authErrorMessage(failure));
+      }
     };
   document.querySelectorAll("[data-round]").forEach(
     (b) =>
@@ -439,7 +703,7 @@ function bind() {
     };
     $("#practice-form").onsubmit = (e) => {
       e.preventDefault();
-      evaluate();
+      void evaluate();
     };
     $("#mic").onclick = voice;
   }
@@ -472,12 +736,26 @@ function bind() {
       );
     };
   if ($("#plan-form"))
-    $("#plan-form").onsubmit = (e) => {
+    $("#plan-form").onsubmit = async (e) => {
       e.preventDefault();
       let goal = $("#goal").value.trim();
       if (!goal) return toast("Add a goal to begin.");
+      const previousPlan = state.plan;
       state.plan = { goal, done: state.plan?.done || [] };
-      save();
+      const submit = $("#plan-form button[type=submit]");
+      submit.disabled = true;
+      try {
+        if (!(await save())) {
+          state.plan = previousPlan;
+          return;
+        }
+      } catch (failure) {
+        state.plan = previousPlan;
+        toast(firebaseDataErrorMessage(failure));
+        return;
+      } finally {
+        if (submit.isConnected) submit.disabled = false;
+      }
       $("#plan-content").innerHTML = planContent();
       bindDays();
       toast("Your plan is ready. Start with one small step.");
@@ -489,38 +767,62 @@ function bind() {
       render();
     };
   if ($("#clear-history"))
-    $("#clear-history").onclick = () => {
+    $("#clear-history").onclick = async () => {
       if (
         confirm(
           "Clear your saved practice sessions? Your growth plan will stay.",
         )
       ) {
-        state.sessions = [];
-        save();
-        render();
+        const previousSessions = state.sessions;
+        const button = $("#clear-history");
+        button.disabled = true;
+        try {
+          if (usesFirebaseAuth) await firebaseAuth.clearSessions(currentUser);
+          state.sessions = [];
+          if (!usesFirebaseAuth && !(await save())) {
+            state.sessions = previousSessions;
+            return;
+          }
+          render();
+        } catch (failure) {
+          toast(firebaseDataErrorMessage(failure));
+        } finally {
+          if (button.isConnected) button.disabled = false;
+        }
       }
     };
 }
 function bindDays() {
   document.querySelectorAll("[data-day]").forEach(
     (c) =>
-      (c.onchange = () => {
+      (c.onchange = async () => {
         let d = Number(c.dataset.day);
+        const previousDone = [...state.plan.done];
         state.plan.done = c.checked
           ? [...new Set([...state.plan.done, d])]
           : state.plan.done.filter((x) => x !== d);
-        save();
+        c.disabled = true;
+        try {
+          if (!(await save())) state.plan.done = previousDone;
+        } catch (failure) {
+          state.plan.done = previousDone;
+          toast(firebaseDataErrorMessage(failure));
+        }
         $("#plan-content").innerHTML = planContent();
         bindDays();
       }),
   );
 }
 // 5. Demo feedback uses word count and keywords. This is not an AI model.
-function evaluate() {
+async function evaluate() {
   let answer = $("#answer").value.trim(),
     words = answer.split(/\s+/).filter(Boolean).length;
   if (words < 8) {
     toast("Add at least 8 words so there is enough to reflect on.");
+    return;
+  }
+  if (answer.length > 4000) {
+    toast("Keep your answer to 4,000 characters or fewer.");
     return;
   }
   if (recognition) recognition.stop();
@@ -551,14 +853,31 @@ function evaluate() {
   ];
   let q =
     route === "interview" ? questions[round][topicIndex] : topics[topicIndex];
-  state.sessions.push({
+  const session = {
     type: route === "interview" ? "Interview" : "Speaking",
     question: q,
     answer,
     score,
     date: new Date().toISOString(),
-  });
-  save();
+  };
+  const evaluateButton = $("#evaluate");
+  evaluateButton.disabled = true;
+  evaluateButton.textContent = "Saving session…";
+  try {
+    if (usesFirebaseAuth) await firebaseAuth.saveSession(currentUser, session);
+    state.sessions.push(session);
+    if (!usesFirebaseAuth && !(await save())) {
+      state.sessions.pop();
+      evaluateButton.disabled = false;
+      evaluateButton.textContent = "✧ Get practice feedback";
+      return;
+    }
+  } catch (failure) {
+    evaluateButton.disabled = false;
+    evaluateButton.textContent = "✧ Get practice feedback";
+    toast(firebaseDataErrorMessage(failure));
+    return;
+  }
   $("#feedback").classList.add("ready");
   $("#feedback").innerHTML =
     `<span class="demo-badge">Rule-based practice feedback</span><div class="score-head"><h2>A little reflection.<br>A stronger next try.</h2><div class="score-number">${score}<small>/100</small></div></div>${["Answer development", "Sentence variety", "Example cues", "Outcome cues"].map((m, i) => `<div class="metric"><div class="metric-label"><span>${m}</span><span>${metrics[i]}</span></div><div class="bar"><span style="width:${metrics[i]}%"></span></div></div>`).join("")}<h3>Your next small steps</h3><ul>${tips.map((t) => `<li>${t}</li>`).join("")}</ul><p class="sample-note">Based on length, punctuation and keywords. This does not evaluate accuracy, relevance or spoken fluency.</p><a href="#progress" class="text-button">View your progress</a>`;
@@ -625,3 +944,23 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 render();
+if (usesFirebaseAuth) {
+  firebaseAuth.observe(
+    (user) => {
+      if (user) {
+        void setSignedIn(user).catch((failure) =>
+          toast(authErrorMessage(failure)),
+        );
+        return;
+      }
+      currentUser = null;
+      firebaseStateOwner = null;
+      firebaseStateLoad = null;
+      state = { sessions: [], plan: null };
+      if (location.hash !== "#login" && location.hash !== "#signup")
+        history.replaceState(null, "", "#login");
+      render();
+    },
+    (error) => toast(authErrorMessage(error)),
+  );
+}

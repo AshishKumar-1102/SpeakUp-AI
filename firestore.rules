@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Assumed data model:
+    // users/{uid}/sessions/{sessionId}
+    //   uid: string matching the authenticated user's UID
+    //   type: "Speaking" or "Interview"
+    //   question: string, 1-200 characters
+    //   answer: string, 8-4000 characters
+    //   score: integer from 0 to 100
+    //   createdAt: server timestamp from the last 5 minutes
+    // users/{uid}/growthPlans/current
+    //   uid: string matching the authenticated user's UID
+    //   goal: string, 1-200 characters
+    //   done: list of day indexes from 0 to 6, maximum 7 items
+    //   updatedAt: server timestamp from the last 5 minutes
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged(userId) {
+      return !('uid' in request.resource.data)
+        || request.resource.data.uid == userId;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data)
+        || request.resource.data.uid == resource.data.uid;
+    }
+
+    function isRecent(value) {
+      return value is timestamp
+        && value > request.time - duration.value(5, 'm')
+        && value <= request.time;
+    }
+
+    function isValidSession(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'type', 'question', 'answer', 'score', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'type', 'question', 'answer', 'score', 'createdAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.type is string
+        && data.type in ['Speaking', 'Interview']
+        && data.question is string
+        && data.question.size() > 0
+        && data.question.size() <= 200
+        && data.answer is string
+        && data.answer.size() >= 8
+        && data.answer.size() <= 4000
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 100
+        && isRecent(data.createdAt);
+    }
+
+    function isValidPlan(data, userId) {
+      return data.keys().hasAll(['uid', 'goal', 'done', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'goal', 'done', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.goal is string
+        && data.goal.size() > 0
+        && data.goal.size() <= 200
+        && data.done is list
+        && data.done.size() <= 7
+        && data.done.hasOnly([0, 1, 2, 3, 4, 5, 6])
+        && isRecent(data.updatedAt);
+    }
+
+    match /users/{userId}/sessions/{sessionId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && uidUnchanged(userId)
+        && isValidSession(request.resource.data, userId);
+      allow update: if false;
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/growthPlans/{planId} {
+      allow read: if isOwner(userId) && planId == 'current';
+      allow create: if isOwner(userId)
+        && planId == 'current'
+        && uidUnchanged(userId)
+        && isValidPlan(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && planId == 'current'
+        && uidNotModified()
+        && isValidPlan(request.resource.data, userId);
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
