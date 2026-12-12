@@ -100,7 +100,7 @@ Gradle plugin and the Android Firebase SDKs.
 5. Refresh the page. Your session should still be there.
 6. Choose Interview and switch between HR, Internship and Technical.
 7. Choose Growth Plan, enter a goal, and tick off a task. Refresh to check it saved.
-8. Choose Hindi Bridge, select an example, and press Bridge it.
+8. Choose Hindi Bridge, enter or select text, and translate it into English.
 9. On Progress, turn on Explore sample progress to see the sample chart.
    Sample records stay separate from your own saved sessions.
 
@@ -122,8 +122,8 @@ The #login and #signup screens are available before sign-in.
 - Voice input uses browser speech recognition when supported and permitted.
 - Feedback is rule-based: length, punctuation, and keywords. It cannot judge
   factual correctness, spoken fluency, relevance or hiring readiness.
-- Hindi Bridge provides three prepared translations for its example sentences.
-  Custom text translation needs a real AI service.
+- Hindi Bridge uses Gemini through Firebase AI Logic to translate free text
+  into English. Source language detection is automatic; text is sent to Google.
 - Communication DNA displays an explicitly labelled illustrative profile.
 - Growth Plan uses a fixed seven-day template with your chosen goal.
 - With Firebase configured, email/password and Google authentication use
@@ -134,11 +134,39 @@ The #login and #signup screens are available before sign-in.
   devices and clearing browser storage removes them. Do not reuse another
   service's password in demo mode.
 
-## 9. Next stage for the full AI project
+## 9. Enable Hindi Bridge AI translation
 
-Connect the feedback and translation forms to an AI service through a backend.
-Store API keys only on that backend, never in script.js. Review and test the
-prototype Firestore rules before sharing the app broadly.
+The Hindi Bridge uses Gemini through Firebase AI Logic's Gemini Developer API.
+The selected `gemini-4-hydrogen` model currently has a no-billing tier, subject
+to Google's quotas and availability. Text is sent to Google for translation.
+
+1. From the project folder, provision Firebase AI Logic for the configured
+   Firebase project:
+
+   ```powershell
+   npx -y firebase-tools@latest init ailogic
+   ```
+
+2. For a deployed site, register the web app with Firebase App Check using the
+   reCAPTCHA Enterprise provider and put its public site key in `appCheckSiteKey`
+   in `firebase-config.js`. Local development uses a debug token instead.
+3. Ensure App Check enforcement is enabled for Firebase AI Logic in the Firebase
+   Console. Reload the app, sign in, and use Hindi Bridge. The app accepts up to
+   3,000 characters per translation.
+
+On `localhost` and `127.0.0.1`, the app enables App Check debug mode
+automatically. On the first translation request, copy the debug token printed
+in the browser console and register it in Firebase Console under **Security >
+App Check > Apps > Manage debug tokens**, then retry. Never commit a debug
+token or add localhost to a production reCAPTCHA key. For other domains, set
+the real reCAPTCHA Enterprise site key in `firebase-config.js`. App Check is
+required; without a registered debug token or production site key, AI requests
+will fail.
+
+## 10. Next stage for the full AI project
+
+Connect the feedback form to an AI service through a backend. Review and test
+the prototype Firestore rules before sharing the app broadly.
 
 ## Checks
 
@@ -147,4 +175,6 @@ sign-up/sign-in, saved practice, growth-plan persistence, and sample progress
 separation. The Firestore Rules Playground confirmed same-UID access and denied
 access for a different UID. Google sign-in was verified on localhost;
 email/password sign-in and password-reset delivery still need live account
-testing. The Cloud preview service failed during the original site build.
+testing. Firebase AI Logic and App Check require the setup above and were not
+provisioned or live-tested here. The Cloud preview service failed during the
+original site build.

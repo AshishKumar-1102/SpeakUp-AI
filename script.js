@@ -254,33 +254,9 @@ function practice(interview = false) {
   }<div class="practice-columns"><div class="practice-left"><div class="card topic ${interview ? "gradient" : ""}"><div class="topic-label"><span>${interview ? round.toUpperCase() + " INTERVIEWER ASKS" : "YOUR TOPIC"}</span>${!interview ? '<button class="text-button" id="new-topic">⤨ New topic</button>' : ""}</div><h2>${interview ? "“" : ""}${q}${interview ? "”" : ""}</h2>${interview ? `<div class="chips">${questions[round].map((t, i) => `<button class="chip ${i === topicIndex ? "selected" : ""}" data-question="${i}" title="${t}">${t.length > 29 ? t.slice(0, 28) + "…" : t}</button>`).join("")}</div>` : ""}</div><form id="practice-form"><div class="card answer-card"><label class="sr-only" for="answer" style="position:absolute;clip:rect(0,0,0,0)">Your answer</label><textarea id="answer" maxlength="4000" required placeholder="${interview ? "Your answer…" : "Start speaking or typing your answer here…"}"></textarea><div class="answer-bottom"><span id="word-count">0 words · Your space to practise</span><button type="button" class="mic" id="mic" aria-label="Start voice input">${mic}</button></div></div><button class="primary wide" style="margin-top:22px" id="evaluate">✧ Get practice feedback</button></form><p class="helper">Demo mode · Rule-based writing tips, not an AI assessment.</p></div><div id="feedback" class="feedback-panel" aria-live="polite"><span class="feedback-icon" aria-hidden="true">✧</span><p>${interview ? "Your interviewer’s evaluation" : "Your feedback"} will appear here.</p><p style="font-size:13px;margin-top:8px">Every attempt is a step forward.</p></div></div></section>`;
 }
 const bridgeSamples = [
-  {
-    input: "Mujhe lagta hai ki main interview mein nervous ho jata hoon.",
-    out: [
-      "I sometimes feel nervous during interviews, but I am practising to become more confident.",
-      "Interviews make me a little nervous, so I’m practising one answer at a time.",
-      "I’m learning to turn interview nerves into confident, thoughtful answers.",
-    ],
-  },
-  {
-    input: "मैं अपनी टीम को लीड करना चाहता हूँ।",
-    out: [
-      "I would like the opportunity to lead my team and support our shared goals.",
-      "I’d love to lead my team and help everyone do their best.",
-      "I’m ready to take the lead and help my team succeed.",
-    ],
-  },
-  {
-    input: "Kal presentation hai aur mera confidence kam hai.",
-    out: [
-      "I have a presentation tomorrow, and I am preparing to deliver it with more confidence.",
-      "My presentation is tomorrow. I’m a bit nervous, but practice is helping.",
-      "Tomorrow is my chance to share my ideas. I’m preparing to speak clearly and confidently.",
-    ],
-  },
 ];
 function bridge() {
-  return `<section class="page bridge-page">${intro("CONFIDENCE BRIDGE", "Think in Hindi. Speak in English.", "Start with the words that come naturally — Hindi, Devanagari or Hinglish. Explore how the same idea sounds in three tones.")}<form id="bridge-form" class="card bridge-input"><label class="sr-only" for="bridge-text" style="position:absolute;clip:rect(0,0,0,0)">Your Hindi or Hinglish text</label><textarea id="bridge-text" required maxlength="3000" placeholder="Apni baat yahan likho…"></textarea><div class="bridge-controls"><div class="chips">${bridgeSamples.map((s, i) => `<button type="button" class="chip" data-sample="${i}">${s.input.slice(0, 26)}…</button>`).join("")}</div><button class="primary" type="submit">♧ Bridge it</button></div></form><p class="notice">Demo: choose an example to explore three English versions. Free-text AI translation isn’t connected yet.</p><div id="bridge-result" aria-live="polite"></div></section>`;
+  return `<section class="page bridge-page">${intro("CONFIDENCE BRIDGE", "Think in Hindi. Speak in English.", "Write or paste any text. Its language is detected automatically and translated into English.")}<form id="bridge-form" class="card bridge-input"><label class="sr-only" for="bridge-text" style="position:absolute;clip:rect(0,0,0,0)">Text to translate into English</label><textarea id="bridge-text" required maxlength="3000" placeholder="Type or paste text here…"></textarea><div class="bridge-controls"><div class="chips">${bridgeSamples.map((s, i) => `<button type="button" class="chip" data-sample="${i}">${s.input.slice(0, 26)}…</button>`).join("")}</div><button class="primary" type="submit">♧ Translate to English</button></div></form><p class="notice">Powered by Gemini through Firebase AI Logic. Your text is sent to Google for translation.</p><div id="bridge-result" aria-live="polite"></div></section>`;
 }
 const skills = [
   [
@@ -676,25 +652,49 @@ function bind() {
       }),
   );
   if ($("#bridge-form"))
-    $("#bridge-form").onsubmit = (e) => {
+    $("#bridge-form").onsubmit = async (e) => {
       e.preventDefault();
-      let s = bridgeSamples.find(
-        (s) => s.input.trim() === $("#bridge-text").value.trim(),
-      );
-      $("#bridge-result").innerHTML = s
-        ? `<div class="bridge-results">${s.out.map((t, i) => `<div class="card"><div class="eyebrow">${["PROFESSIONAL", "CONVERSATIONAL", "CONFIDENT"][i]}</div><h3>${["Polished & clear", "Warm & natural", "Ready to speak"][i]}</h3><p>${t}</p><button class="text-button" data-copy="${i}">Copy version</button></div>`).join("")}</div>`
-        : '<div class="card"><h3>Your words deserve the right translation.</h3><p>Free-text translation needs a connected AI service. For now, select one of the examples above to explore all three tones.</p></div>';
-      document.querySelectorAll("[data-copy]").forEach(
-        (b) =>
-          (b.onclick = async () => {
-            try {
-              await navigator.clipboard.writeText(s.out[b.dataset.copy]);
-              toast("Copied to clipboard");
-            } catch {
-              toast("Select the text to copy it manually.");
-            }
-          }),
-      );
+      const text = $("#bridge-text").value.trim();
+      const submit = $("#bridge-form button[type=submit]");
+      const result = $("#bridge-result");
+      submit.disabled = true;
+      submit.textContent = "Translating…";
+      result.innerHTML = '<div class="card" role="status">Translating your text…</div>';
+      try {
+        if (!usesFirebaseAuth)
+          throw new Error("Translation needs the Firebase backend. Complete the setup in START-HERE.md.");
+        const translation = await firebaseAuth.translate(text);
+        if (!translation || typeof translation.translatedText !== "string")
+          throw new Error("The translation service returned an invalid response.");
+        result.innerHTML =
+          '<article class="card bridge-translation"><div class="eyebrow">AI TRANSLATION · ENGLISH</div><h3>Your translation</h3><p class="bridge-output"></p><button class="text-button" type="button">Copy translation</button></article>';
+        result.querySelector(".bridge-output").textContent =
+          translation.translatedText;
+        result.querySelector("button").onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(translation.translatedText);
+            toast("Copied to clipboard");
+          } catch {
+            toast("Select the text to copy it manually.");
+          }
+        };
+      } catch (failure) {
+        result.innerHTML = '<div class="card bridge-error" role="alert"></div>';
+        const message =
+          failure && typeof failure.message === "string"
+            ? failure.message
+            : "";
+        const displayMessage = /appCheck\/|HTTP status: 403/i.test(message)
+          ? "Firebase rejected the App Check token. Register this browser's debug token in Firebase Console under Security > App Check > Apps > Manage debug tokens, then try again."
+          : message || "Translation failed. Please try again.";
+        result.querySelector(".bridge-error").textContent =
+          displayMessage;
+      } finally {
+        if (submit.isConnected) {
+          submit.disabled = false;
+          submit.textContent = "♧ Translate to English";
+        }
+      }
     };
   if ($("#plan-form"))
     $("#plan-form").onsubmit = async (e) => {
