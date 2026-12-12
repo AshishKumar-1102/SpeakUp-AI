@@ -15,7 +15,6 @@ const accountsKey = "speakup-accounts-v1";
 const userKey = "speakup-user-v1";
 let currentUser = usesFirebaseAuth ? null : localStorage.getItem(userKey);
 let authMode = "login";
-let authMethod = "email";
 let state = { sessions: [], plan: null };
 let firebaseStateOwner = null;
 let firebaseStateLoad = null;
@@ -144,23 +143,14 @@ function authErrorMessage(error) {
     "auth/weak-password": "Choose a password with at least 8 characters.",
     "auth/too-many-requests":
       "Too many attempts. Wait a little while and try again.",
-    "auth/popup-closed-by-user": "Google sign-in was cancelled.",
-    "auth/popup-blocked": "Allow pop-ups for this site and try Google sign-in again.",
     "auth/operation-not-allowed":
       "This sign-in method is not enabled in Firebase Authentication yet.",
     "auth/unauthorized-domain":
       "Add this site’s domain to Firebase Authentication’s authorized domains.",
     "auth/network-request-failed":
       "Could not reach Firebase. Check your internet connection and try again.",
-    "auth/invalid-phone-number": "Enter a valid phone number in international format.",
-    "auth/invalid-verification-code":
-      "That verification code is incorrect. Check it and try again.",
-    "auth/code-expired": "That verification code expired. Request a new one.",
-    "auth/captcha-check-failed":
-      "Phone verification could not confirm this browser. Try the reCAPTCHA again.",
-    "auth/missing-phone-number": "Enter your phone number first.",
-    "auth/quota-exceeded":
-      "Firebase's phone SMS quota has been reached. The Spark plan currently allows 10 SMS per day.",
+    "auth/operation-not-supported-in-this-environment":
+      "Firebase sign-in needs an HTTP or HTTPS page. Start Live Server in VS Code and open its localhost address instead of opening index.html directly.",
   };
   return messages[error?.code] || error?.message || "Authentication failed. Please try again.";
 }
@@ -193,8 +183,23 @@ function passwordHash(password, salt) {
 function authPage() {
   const signup = authMode === "signup";
   const emailForm = `<form id="auth-form"><label for="auth-email">Email address</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="${signup ? "8" : "1"}" required placeholder="${signup ? "At least 8 characters" : "Your password"}">${signup ? '<label for="auth-confirm">Confirm password</label><input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter your password again">' : '<button class="text-button forgot-password" id="forgot-password" type="button">Forgot password?</button>'}<button class="primary wide" type="submit">${signup ? "Create account" : "Sign in"}</button></form>`;
-  const phoneForm = `<div class="phone-auth"><p class="phone-auth-note">New numbers are registered after verification. Enter your number with the country code, such as +91.</p><p class="phone-auth-note">For development, use Firebase test phone numbers. Real SMS verification requires a deployed authorized domain.</p><label for="auth-phone">Phone number</label><input id="auth-phone" name="phone" type="tel" autocomplete="tel" required maxlength="24" placeholder="+91 98765 43210"><div id="recaptcha-container"></div><button class="primary wide" id="phone-send" type="button">Send verification code</button><div id="phone-code-step" hidden><label for="phone-code">Verification code</label><input id="phone-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code"><button class="primary wide" id="phone-verify" type="button">Verify and sign in</button><button class="text-button" id="phone-change" type="button">Change phone number</button></div></div>`;
-  return `<section class="auth-page"><div class="auth-art"><span class="pill">✧ &nbsp; Your space to grow</span><h1>Find your voice.<br><em>One step at a time.</em></h1><p>Sign in to keep your speaking practice and growth plan together ${usesFirebaseAuth ? "across your devices." : "on this device."}</p><div class="auth-art-note">A little practice. A clearer answer. A more confident you.</div></div><div class="card auth-card"><div class="eyebrow">${signup ? "GET STARTED" : "WELCOME BACK"}</div><h2>${signup ? "Create your account" : "Sign in to SpeakUp"}</h2><p>${signup ? "Start building confidence, one conversation at a time." : "Pick up where your practice left off."}</p><button class="secondary wide google-button" id="google-signin" type="button"><span class="google-g" aria-hidden="true">G</span>Continue with Google</button><div class="auth-divider"><span>or continue with</span></div><div class="auth-method-switch"><button class="${authMethod === "email" ? "active" : ""}" id="use-email" type="button" aria-pressed="${authMethod === "email"}">Email</button><button class="${authMethod === "phone" ? "active" : ""}" id="use-phone" type="button" aria-pressed="${authMethod === "phone"}">Phone</button></div>${authMethod === "email" ? emailForm : phoneForm}<p class="auth-error" id="auth-error" role="alert"></p><p class="auth-switch">${signup ? "Already have an account?" : "New to SpeakUp?"} <a href="#${signup ? "login" : "signup"}">${signup ? "Sign in" : "Create an account"}</a></p><p class="auth-demo-note">${usesFirebaseAuth ? "Firebase handles sign-in and syncs practice progress across devices." : "Demo mode: accounts stay in this browser. Firebase is needed for Google, phone sign-in, and password reset."}</p></div></section>`;
+  return `<section class="auth-page">
+    <div class="auth-art">
+      <span class="pill">✧ &nbsp; Your space to grow</span>
+      <h1>Find your voice.<br><em>One step at a time.</em></h1>
+      <p>Sign in to keep your speaking practice and growth plan together ${usesFirebaseAuth ? "across your devices." : "on this device."}</p>
+      <div class="auth-art-note">A little practice. A clearer answer. A more confident you.</div>
+    </div>
+    <div class="card auth-card">
+      <div class="eyebrow">${signup ? "GET STARTED" : "WELCOME BACK"}</div>
+      <h2>${signup ? "Create your account" : "Sign in to SpeakUp"}</h2>
+      <p>${signup ? "Start building confidence, one conversation at a time." : "Pick up where your practice left off."}</p>
+      ${emailForm}
+      <p class="auth-error" id="auth-error" role="alert"></p>
+      <p class="auth-switch">${signup ? "Already have an account?" : "New to SpeakUp?"} <a href="#${signup ? "login" : "signup"}">${signup ? "Sign in" : "Create an account"}</a></p>
+      <p class="auth-demo-note">${usesFirebaseAuth ? "Firebase handles sign-in and syncs practice progress across devices." : "Demo mode: accounts stay in this browser. Firebase is needed for password reset."}</p>
+    </div>
+  </section>`;
 }
 async function save() {
   if (usesFirebaseAuth) {
@@ -462,14 +467,12 @@ function render() {
 }
 // 4. Connect buttons and forms to their actions after a page renders.
 function bind() {
-  document.querySelectorAll("#use-email, #use-phone").forEach((button) => {
-    button.onclick = () => {
-      if (authMethod === button.id.slice(4)) return;
-      firebaseAuth.clearPhoneVerification();
-      authMethod = button.id.slice(4);
-      render();
-    };
-  });
+  if (usesFirebaseAuth && !firebaseAuth.environmentSupported) {
+    const note = $(".auth-demo-note");
+    if (note)
+      note.textContent =
+        "Firebase sign-in cannot run from a file URL. Start Live Server in VS Code and open its localhost address.";
+  }
   if ($("#auth-form")) {
     $("#auth-form").onsubmit = async (event) => {
       event.preventDefault();
@@ -530,109 +533,6 @@ function bind() {
       }
     };
   }
-  if ($("#google-signin")) {
-    const button = $("#google-signin");
-    if (usesFirebaseAuth) {
-      button.disabled = true;
-      firebaseAuth
-        .prepare()
-        .then(() => {
-          if (button.isConnected) button.disabled = false;
-        })
-        .catch((failure) => {
-          if (button.isConnected) {
-            button.disabled = false;
-            $("#auth-error").textContent = authErrorMessage(failure);
-          }
-        });
-    }
-    $("#google-signin").onclick = async () => {
-      const error = $("#auth-error");
-      error.textContent = "";
-      error.dataset.type = "error";
-      button.disabled = true;
-      try {
-        if (!usesFirebaseAuth) {
-          error.textContent =
-            "Google sign-in is unavailable in local demo mode. Complete the Firebase setup in START-HERE.md.";
-          return;
-        }
-        const user = await firebaseAuth.signInWithGoogle();
-        await setSignedIn(user);
-      } catch (failure) {
-        error.textContent = authErrorMessage(failure);
-      } finally {
-        button.disabled = false;
-      }
-    };
-  }
-  if ($("#phone-send")) {
-    $("#phone-send").onclick = async () => {
-      const error = $("#auth-error");
-      const phone = $("#auth-phone");
-      error.textContent = "";
-      error.dataset.type = "error";
-      if (!usesFirebaseAuth) {
-        error.textContent = "Phone sign-in needs Firebase Authentication and an authorized domain.";
-        return;
-      }
-      if (!phone.checkValidity()) {
-        phone.reportValidity();
-        return;
-      }
-      const phoneNumber = phone.value.trim().replace(/[\s().-]/g, "");
-      if (!/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
-        error.textContent = "Enter a valid phone number in international format, including its country code.";
-        phone.focus();
-        return;
-      }
-      const button = $("#phone-send");
-      button.disabled = true;
-      try {
-        await firebaseAuth.sendPhoneCode(phoneNumber, "recaptcha-container");
-        $("#phone-code-step").hidden = false;
-        button.hidden = true;
-        phone.readOnly = true;
-        $("#phone-code").focus();
-      } catch (failure) {
-        firebaseAuth.clearPhoneVerification();
-        error.textContent = authErrorMessage(failure);
-      } finally {
-        if (button.isConnected) button.disabled = false;
-      }
-    };
-  }
-  if ($("#phone-verify")) {
-    $("#phone-verify").onclick = async () => {
-      const error = $("#auth-error");
-      const code = $("#phone-code");
-      error.textContent = "";
-      error.dataset.type = "error";
-      if (!code.checkValidity()) {
-        code.reportValidity();
-        return;
-      }
-      const button = $("#phone-verify");
-      button.disabled = true;
-      try {
-        const user = await firebaseAuth.confirmPhoneCode(code.value.trim());
-        await setSignedIn(user);
-      } catch (failure) {
-        error.textContent = authErrorMessage(failure);
-      } finally {
-        if (button.isConnected) button.disabled = false;
-      }
-    };
-  }
-  if ($("#phone-change"))
-    $("#phone-change").onclick = () => {
-      firebaseAuth.clearPhoneVerification();
-      $("#auth-error").textContent = "";
-      $("#phone-code-step").hidden = true;
-      $("#phone-send").hidden = false;
-      $("#auth-phone").readOnly = false;
-      $("#auth-phone").focus();
-    };
   if ($("#forgot-password"))
     $("#forgot-password").onclick = async () => {
       const error = $("#auth-error");

@@ -16,10 +16,10 @@ comments to help you learn. The illustration is included too.
 
 You do not need Node.js, npm, or a build command to run this version. Use Live
 Server and internet access for the configured Firebase Authentication and
-Firestore features. Phone SMS requires a deployed authorized domain or Firebase
-test phone numbers. Voice availability depends on the browser. Google Fonts
-needs internet access; local fallback fonts work without it. Browser-only demo
-accounts are available only when Firebase config is blank.
+Firestore features. Firebase Authentication does not work when you open the
+HTML file directly from disk. Voice availability depends on the browser. Google
+Fonts needs internet access; local fallback fonts work without it. Browser-only
+demo accounts are available only when Firebase config is blank.
 
 ## 2. What each file does
 
@@ -44,22 +44,17 @@ key in this project.
 
 The following project setup is complete:
 
-- Authentication providers Email/Password, Google, and Phone are enabled.
-- The Google consent screen uses the public name SpeakUp AI and the support
-  email selected in Firebase Console.
+- Email/Password is enabled and is the only sign-in method shown by this app.
+- Google and Phone remain enabled in Firebase Console, but their sign-in
+  options have been removed from the web app.
 - `localhost`, `speakup-ai-1add4.firebaseapp.com`, and
   `speakup-ai-1add4.web.app` are authorized domains.
-- Phone SMS is restricted to India. The current Spark plan allows 10 SMS per
-  day; Firebase may require a billing upgrade to raise this quota.
 - Cloud Firestore Standard is provisioned in `asia-south1` (Mumbai).
 - Android app `com.speakupai.app` is registered in the same project.
 
-Email/password registration and sign-in, Google sign-in, password-reset email,
-and phone-number verification use Firebase Authentication. Phone sign-in uses
-Firebase reCAPTCHA and E.164 phone numbers (for example, `+91...`). Real SMS
-verification needs a deployed authorized domain; for local development, add
-Firebase test phone numbers in Authentication > Sign-in method > Phone. Do not
-use a real person's number as a test number.
+Email/password registration, sign-in, and password-reset email use Firebase
+Authentication. Users who previously signed in only with Google or Phone need
+an Email/Password provider linked to their Firebase account to use this app.
 
 Browser-only demo accounts and progress created before Firebase was configured
 are not imported automatically. They remain in this browser's local storage.
@@ -91,16 +86,12 @@ The Android app is registered as `com.speakupai.app`, but this repository is
 web-only and contains no Android Gradle project. To add native Firebase
 integration later, download the Android `google-services.json` from Project
 Settings and place it in the Android app module, then add the Google Services
-Gradle plugin and the Android Firebase SDKs. Android Google sign-in also needs
-the app's signing SHA-1 fingerprint registered in Firebase Console.
+Gradle plugin and the Android Firebase SDKs.
 
 ## 6. Try it
 
-1. Create an account with your email and password. Sign out, then sign in again
-   with those credentials to return to your account.
-2. Try Continue with Google, or choose Phone to request an SMS verification
-   code. For development, configure a Firebase test phone number; live SMS needs
-   a deployed authorized domain.
+1. Create an account with your email address and password.
+2. Sign out, then sign in again with the same email address and password.
 3. Choose Speaking. Type an answer of at least eight words and get practice feedback.
 4. Choose Progress. Your session appears in the history.
 5. Refresh the page. Your session should still be there.
@@ -132,9 +123,9 @@ The #login and #signup screens are available before sign-in.
   Custom text translation needs a real AI service.
 - Communication DNA displays an explicitly labelled illustrative profile.
 - Growth Plan uses a fixed seven-day template with your chosen goal.
-- With Firebase configured, email/password, Google, and phone authentication
-  use Firebase. Forgot password sends a Firebase reset email. Sessions and the
-  growth plan sync through Firestore, scoped to the signed-in UID.
+- With Firebase configured, email/password authentication uses Firebase. Forgot
+  password sends a Firebase reset email. Sessions and the growth plan sync
+  through Firestore, scoped to the signed-in UID.
 - Without Firebase config, sign-up and sign-in use browser-only demo accounts.
   Their passwords are salted and hashed, but accounts cannot be shared across
   devices and clearing browser storage removes them. Do not reuse another
@@ -148,10 +139,9 @@ prototype Firestore rules before sharing the app broadly.
 
 ## Checks
 
-JavaScript syntax and browser checks cover authentication form switching,
-local demo sign-up/sign-in, saved practice, growth-plan persistence, and sample
-progress separation. The Firestore Rules Playground confirmed same-UID access
-and denied access for a different UID. Real SMS delivery needs a deployed
-authorized domain (or a Firebase test phone number); end-to-end Google OAuth
-and password-reset delivery still need live account testing. The Cloud preview
-service failed during the original site build.
+JavaScript syntax and browser checks cover the email form, local demo
+sign-up/sign-in, saved practice, growth-plan persistence, and sample progress
+separation. The Firestore Rules Playground confirmed same-UID access and denied
+access for a different UID. Firebase email/password sign-in and password-reset
+delivery still need live account testing. The Cloud preview service failed
+during the original site build.

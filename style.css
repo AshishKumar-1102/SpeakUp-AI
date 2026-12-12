@@ -369,59 +369,13 @@ button.primary:hover {
 .auth-card > p {
   font-size: 14px;
 }
-.google-button {
-  min-height: 48px;
-  color: var(--ink);
-}
-.google-g {
-  font: 700 20px Arial, sans-serif;
-  color: #4285f4;
-}
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.auth-divider::before,
-.auth-divider::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  background: var(--border);
-}
-.auth-method-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  margin-top: 16px;
-  padding: 4px;
-  border-radius: 12px;
-  background: #f3edf6;
-}
-.auth-method-switch button {
-  border: 0;
-  border-radius: 9px;
-  padding: 8px 12px;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 600;
-}
-.auth-method-switch button.active {
-  background: white;
-  color: var(--purple);
-  box-shadow: 0 2px 8px #51446f12;
-}
 .auth-card form {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-top: 24px;
 }
-.auth-card form label,
-.phone-auth label {
+.auth-card form label {
   margin-top: 5px;
   font-size: 14px;
   font-weight: 600;
@@ -430,8 +384,7 @@ button.primary:hover {
   align-self: flex-end;
   margin-top: -6px;
 }
-.auth-card form input,
-.phone-auth input {
+.auth-card form input {
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
@@ -440,36 +393,12 @@ button.primary:hover {
   background: #fffdfc;
   color: var(--ink);
 }
-.auth-card form input:focus,
-.phone-auth input:focus {
+.auth-card form input:focus {
   border-color: #a58cc0;
 }
 .auth-card form .primary {
   min-height: 49px;
   margin-top: 4px;
-}
-.phone-auth {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 24px;
-}
-.phone-auth-note {
-  margin: 0 0 4px;
-  font-size: 13px;
-}
-#recaptcha-container {
-  min-height: 78px;
-  margin: 3px 0;
-  overflow-x: auto;
-}
-#phone-code-step {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-#phone-code-step .text-button {
-  align-self: flex-end;
 }
 .auth-card .auth-error {
   min-height: 0;

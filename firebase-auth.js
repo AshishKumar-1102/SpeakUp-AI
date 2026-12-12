@@ -1,12 +1,15 @@
 (() => {
   const config = window.speakUpFirebaseConfig || {};
+  const environmentSupported = [
+    "http:",
+    "https:",
+    "chrome-extension:",
+  ].includes(window.location.protocol);
   const configured = ["apiKey", "authDomain", "projectId", "appId"].every(
     (key) => typeof config[key] === "string" && config[key].trim().length > 0,
   );
   const sdkVersion = "10.14.1";
   let firebasePromise;
-  let recaptchaVerifier;
-  let phoneConfirmation;
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -22,6 +25,13 @@
   }
 
   async function getFirebase() {
+    if (!environmentSupported) {
+      const error = new Error(
+        "Firebase Authentication requires an HTTP or HTTPS page and enabled browser storage.",
+      );
+      error.code = "auth/operation-not-supported-in-this-environment";
+      throw error;
+    }
     if (!configured)
       throw new Error("Complete the Firebase web config to enable this feature.");
     if (!firebasePromise) {
@@ -40,7 +50,6 @@
           : window.firebase.initializeApp(config);
         return {
           auth: app.auth(),
-          authSdk: window.firebase.auth,
           db: app.firestore(),
           firestore: window.firebase.firestore,
         };
@@ -57,17 +66,9 @@
     return db.collection("users").doc(uid).collection(collection);
   }
 
-  function clearPhoneVerification() {
-    if (recaptchaVerifier) recaptchaVerifier.clear();
-    recaptchaVerifier = null;
-    phoneConfirmation = null;
-  }
-
   window.speakUpFirebaseAuth = {
     configured,
-    async prepare() {
-      await getFirebase();
-    },
+    environmentSupported,
     async signUp(email, password) {
       const { auth } = await getFirebase();
       const result = await auth.createUserWithEmailAndPassword(email, password);
@@ -78,41 +79,12 @@
       const result = await auth.signInWithEmailAndPassword(email, password);
       return result.user;
     },
-    async signInWithGoogle() {
-      const { auth, authSdk } = await getFirebase();
-      const provider = new authSdk.GoogleAuthProvider();
-      const result = await auth.signInWithPopup(provider);
-      return result.user;
-    },
-    async sendPhoneCode(phoneNumber, containerId) {
-      const { auth, authSdk } = await getFirebase();
-      clearPhoneVerification();
-      recaptchaVerifier = new authSdk.RecaptchaVerifier(
-        containerId,
-        { size: "normal" },
-        auth,
-      );
-      await recaptchaVerifier.render();
-      phoneConfirmation = await auth.signInWithPhoneNumber(
-        phoneNumber,
-        recaptchaVerifier,
-      );
-    },
-    async confirmPhoneCode(code) {
-      if (!phoneConfirmation)
-        throw new Error("Request a verification code before entering it.");
-      const result = await phoneConfirmation.confirm(code);
-      clearPhoneVerification();
-      return result.user;
-    },
-    clearPhoneVerification,
     async sendPasswordReset(email) {
       const { auth } = await getFirebase();
       await auth.sendPasswordResetEmail(email);
     },
     async signOut() {
       const { auth } = await getFirebase();
-      clearPhoneVerification();
       await auth.signOut();
     },
     async loadProgress(uid) {
