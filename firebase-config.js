@@ -6,5 +6,5 @@ window.speakUpFirebaseConfig = {
   messagingSenderId: "134499452392",
   appId: "1:134499452392:web:0a63abadc3dfc20d00905d",
   measurementId: "G-VK1T1T6XTR",
-  appCheckSiteKey: "",
+  appCheckSiteKey: "6LcWF0YuAAAAAKRxjRhsTU7uy33D45ZXPx3fTt95",
 };
