@@ -27,7 +27,13 @@ let route = "dashboard",
   round = "HR",
   topicIndex = 0,
   showDemo = false,
-  recognition = null;
+  recognition = null,
+  selectedInterviewSkills = [],
+  generatedInterviewQuestions = [],
+  customSkillDraft = "",
+  questionGenerationStatus = "",
+  questionGenerationError = false,
+  isGeneratingInterviewQuestions = false;
 const topics = [
   "Introduce yourself in under one minute.",
   "Describe a project you are proud of.",
@@ -35,24 +41,39 @@ const topics = [
   "Tell us about a challenge you overcame.",
   "Explain your favourite technology to a beginner.",
 ];
-const questions = {
+const interviewRounds = ["HR", "Internship", "Technical"];
+const interviewSkillOptions = {
   HR: [
-    "Tell me about yourself.",
-    "What are your strengths and weaknesses?",
-    "Where do you see yourself in five years?",
-    "Why should we hire you?",
+    "Communication",
+    "Teamwork",
+    "Leadership",
+    "Problem solving",
+    "Adaptability",
+    "Time management",
+    "Conflict resolution",
+    "Initiative",
   ],
   Internship: [
-    "What would you like to learn during this internship?",
-    "Tell me about a college project.",
-    "How do you handle feedback?",
-    "How do you manage competing deadlines?",
+    "Project experience",
+    "Communication",
+    "Teamwork",
+    "Problem solving",
+    "Learning agility",
+    "Time management",
+    "Adaptability",
+    "Initiative",
   ],
   Technical: [
-    "Explain a data structure you use often and why.",
-    "What happens when you type a URL in a browser?",
-    "Explain the difference between SQL and NoSQL.",
-    "How would you debug a slow website?",
+    "JavaScript",
+    "Python",
+    "Java",
+    "C++",
+    "SQL",
+    "React",
+    "Node.js",
+    "HTML/CSS",
+    "Data structures & algorithms",
+    "APIs",
   ],
 };
 const mic =
@@ -239,19 +260,37 @@ function dashboard() {
   return `<section class="hero"><div class="hero-copy"><span class="pill">✧ &nbsp; Your college communication coach</span><h1>Find your voice.<br><em>Speak with<br>confidence.</em></h1><p>A little practice. A clearer answer. A more confident you. Build your communication skills — from your first introduction to your final-round interview.</p><div class="hero-actions"><a class="button" href="#speaking">Start speaking <span aria-hidden="true">✧</span></a><a class="secondary" href="#interview">Try a mock interview</a></div><div class="hero-stats"><div><strong>4</strong><span>practice dimensions</span></div><div><strong>7-day</strong><span>growth plans</span></div><div><strong>हिं→EN</strong><span>confidence bridge</span></div></div></div><div class="hero-art"><img src="hero.png" alt="Illustration of a confident college student with a notebook, surrounded by purple and peach ribbons"><div class="floating-score"><span>A little better, every day</span><strong>Your voice.</strong><span>Your next chapter.</span></div></div></section><section class="path-section"><div class="section-top"><div><div class="eyebrow">A SPACE TO GROW</div><h2>Your confidence starts here.</h2></div><span class="pill">Made for your next step</span></div><div class="path-grid"><a class="card path-card" href="#speaking"><span class="path-icon">♬</span><h3>Find your flow</h3><p>Turn everyday thoughts into clear, confident answers with speaking practice.</p></a><a class="card path-card" href="#interview"><span class="path-icon">✧</span><h3>Meet your next opportunity</h3><p>Prepare for HR, internship and technical rounds, one question at a time.</p></a><a class="card path-card" href="#plan"><span class="path-icon">❋</span><h3>Make progress yours</h3><p>Build a small daily habit with a seven-day plan and a space to track your growth.</p></a></div></section>`;
 }
 function practice(interview = false) {
-  const q = interview ? questions[round][topicIndex] : topics[topicIndex];
-  return `<section class="page">${intro(interview ? "MOCK INTERVIEW" : "SPEAKING PRACTICE", interview ? "The interview room, minus the nerves." : "Speak. Get coached. Repeat.", interview ? "Pick a round, practise your answer, and build a clearer way to tell your story." : "Tap the mic and talk, or type what you’d say. Take a moment to reflect, then try again.")} ${
-    interview
-      ? `<div class="segmented" aria-label="Interview category">${Object.keys(
-          questions,
-        )
+  if (interview) {
+    const options = [
+      ...interviewSkillOptions[round],
+      ...selectedInterviewSkills.filter(
+        (skill) => !interviewSkillOptions[round].includes(skill),
+      ),
+    ];
+    const skillButtons = options
+      .map((skill) => {
+        const selected = selectedInterviewSkills.includes(skill);
+        return `<button type="button" class="skill-option ${selected ? "selected" : ""}" data-skill="${esc(skill)}" aria-pressed="${selected}" ${isGeneratingInterviewQuestions ? "disabled" : ""}>${esc(skill)}</button>`;
+      })
+      .join("");
+    const roundButtons = interviewRounds
+      .map(
+        (item) =>
+          `<button type="button" data-round="${item}" class="${round === item ? "selected" : ""}" aria-pressed="${round === item}" ${isGeneratingInterviewQuestions ? "disabled" : ""}>${item}</button>`,
+      )
+      .join("");
+    const questionCards = generatedInterviewQuestions.length
+      ? `<div class="practice-columns"><div class="practice-left"><div class="card topic gradient"><div class="topic-label"><span>${esc(round.toUpperCase())} INTERVIEWER ASKS</span></div><h2>“${esc(generatedInterviewQuestions[topicIndex])}”</h2><div class="chips" aria-label="Generated interview questions">${generatedInterviewQuestions
           .map(
-            (r) =>
-              `<button data-round="${r}" class="${round === r ? "selected" : ""}" aria-pressed="${round === r}">${r}</button>`,
+            (question, index) =>
+              `<button type="button" class="chip ${index === topicIndex ? "selected" : ""}" data-question="${index}" title="${esc(question)}" aria-pressed="${index === topicIndex}">${esc(question.length > 29 ? question.slice(0, 28) + "…" : question)}</button>`,
           )
-          .join("")}</div>`
-      : ""
-  }<div class="practice-columns"><div class="practice-left"><div class="card topic ${interview ? "gradient" : ""}"><div class="topic-label"><span>${interview ? round.toUpperCase() + " INTERVIEWER ASKS" : "YOUR TOPIC"}</span>${!interview ? '<button class="text-button" id="new-topic">⤨ New topic</button>' : ""}</div><h2>${interview ? "“" : ""}${q}${interview ? "”" : ""}</h2>${interview ? `<div class="chips">${questions[round].map((t, i) => `<button class="chip ${i === topicIndex ? "selected" : ""}" data-question="${i}" title="${t}">${t.length > 29 ? t.slice(0, 28) + "…" : t}</button>`).join("")}</div>` : ""}</div><form id="practice-form"><div class="card answer-card"><label class="sr-only" for="answer" style="position:absolute;clip:rect(0,0,0,0)">Your answer</label><textarea id="answer" maxlength="4000" required placeholder="${interview ? "Your answer…" : "Start speaking or typing your answer here…"}"></textarea><div class="answer-bottom"><span id="word-count">0 words · Your space to practise</span><button type="button" class="mic" id="mic" aria-label="Start voice input">${mic}</button></div></div><button class="primary wide" style="margin-top:22px" id="evaluate">✧ Get practice feedback</button></form><p class="helper">Demo mode · Rule-based writing tips, not an AI assessment.</p></div><div id="feedback" class="feedback-panel" aria-live="polite"><span class="feedback-icon" aria-hidden="true">✧</span><p>${interview ? "Your interviewer’s evaluation" : "Your feedback"} will appear here.</p><p style="font-size:13px;margin-top:8px">Every attempt is a step forward.</p></div></div></section>`;
+          .join("")}</div></div><form id="practice-form"><div class="card answer-card"><label class="sr-only" for="answer" style="position:absolute;clip:rect(0,0,0,0)">Your answer</label><textarea id="answer" maxlength="4000" required placeholder="Your answer…"></textarea><div class="answer-bottom"><span id="word-count">0 words · Your space to practise</span><button type="button" class="mic" id="mic" aria-label="Start voice input">${mic}</button></div></div><button class="primary wide" style="margin-top:22px" id="evaluate">✧ Get practice feedback</button></form><p class="helper">Demo mode · Rule-based writing tips, not an AI assessment.</p></div><div id="feedback" class="feedback-panel" aria-live="polite"><span class="feedback-icon" aria-hidden="true">✧</span><p>Your interviewer’s evaluation will appear here.</p><p style="font-size:13px;margin-top:8px">Every attempt is a step forward.</p></div></div>`
+      : `<div class="card interview-empty"><span class="feedback-icon" aria-hidden="true">✧</span><p>Select one or more skills, then generate questions tailored to your ${esc(round)} round.</p></div>`;
+    return `<section class="page">${intro("MOCK INTERVIEW", "The interview room, minus the nerves.", "Choose a round and the skills you want to practise. Your questions will be generated from your selections.")}<div class="segmented" aria-label="Interview category">${roundButtons}</div><section class="card skill-picker" aria-labelledby="skill-picker-title"><div><div class="eyebrow">PERSONALISE YOUR PRACTICE</div><h2 id="skill-picker-title">What skills should we focus on?</h2><p>Select up to five skills. You can also add your own.</p></div><div class="skill-options" role="group" aria-label="Choose skills for the ${esc(round)} round">${skillButtons}</div><div class="skill-entry"><label for="custom-skill">Add another skill</label><div class="skill-entry-controls"><input id="custom-skill" type="text" maxlength="50" placeholder="e.g. Figma, C# or public speaking" value="${esc(customSkillDraft)}" ${isGeneratingInterviewQuestions ? "disabled" : ""}><button type="button" class="secondary" id="add-custom-skill" ${isGeneratingInterviewQuestions ? "disabled" : ""}>Add skill</button></div></div><div class="skill-picker-actions"><p class="notice">Your selected skills are sent to Google to generate questions.</p><button type="button" class="primary" id="generate-interview" ${selectedInterviewSkills.length === 0 || isGeneratingInterviewQuestions ? "disabled" : ""}>${isGeneratingInterviewQuestions ? "Generating questions…" : generatedInterviewQuestions.length ? "Regenerate questions" : "Generate questions"}</button></div><p class="question-generation-status ${questionGenerationError ? "error" : ""}" role="status" aria-live="polite">${esc(questionGenerationStatus || "Choose at least one skill to get started.")}</p></section>${questionCards}</section>`;
+  }
+  const q = topics[topicIndex];
+  return `<section class="page">${intro("SPEAKING PRACTICE", "Speak. Get coached. Repeat.", "Tap the mic and talk, or type what you’d say. Take a moment to reflect, then try again.")}<div class="practice-columns"><div class="practice-left"><div class="card topic"><div class="topic-label"><span>YOUR TOPIC</span><button class="text-button" id="new-topic">⤨ New topic</button></div><h2>${q}</h2></div><form id="practice-form"><div class="card answer-card"><label class="sr-only" for="answer" style="position:absolute;clip:rect(0,0,0,0)">Your answer</label><textarea id="answer" maxlength="4000" required placeholder="Start speaking or typing your answer here…"></textarea><div class="answer-bottom"><span id="word-count">0 words · Your space to practise</span><button type="button" class="mic" id="mic" aria-label="Start voice input">${mic}</button></div></div><button class="primary wide" style="margin-top:22px" id="evaluate">✧ Get practice feedback</button></form><p class="helper">Demo mode · Rule-based writing tips, not an AI assessment.</p></div><div id="feedback" class="feedback-panel" aria-live="polite"><span class="feedback-icon" aria-hidden="true">✧</span><p>Your feedback will appear here.</p><p style="font-size:13px;margin-top:8px">Every attempt is a step forward.</p></div></div></section>`;
 }
 const bridgeSamples = [
 ];
@@ -343,7 +382,11 @@ function planContent() {
 const sampleSessions = [62, 48, 42, 25, 10].map((score, i) => ({
   type: i < 2 ? "Speaking" : "Interview",
   question:
-    i < 2 ? topics[0] : i === 2 ? questions.HR[0] : questions.Technical[0],
+    i < 2
+      ? topics[0]
+      : i === 2
+        ? "Tell me about yourself."
+        : "Explain a data structure you use often and why.",
   answer: [
     "I’m a computer science student learning to build useful things.",
     "I enjoy software development and working with my classmates.",
@@ -616,11 +659,117 @@ function bind() {
   document.querySelectorAll("[data-round]").forEach(
     (b) =>
       (b.onclick = () => {
+        if (!interviewRounds.includes(b.dataset.round)) return;
         round = b.dataset.round;
         topicIndex = 0;
+        selectedInterviewSkills = [];
+        generatedInterviewQuestions = [];
+        customSkillDraft = "";
+        questionGenerationStatus = "";
+        questionGenerationError = false;
         render();
       }),
   );
+  document.querySelectorAll("[data-skill]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const skill = b.dataset.skill;
+        const selectedIndex = selectedInterviewSkills.findIndex(
+          (selectedSkill) =>
+            selectedSkill.toLowerCase() === skill.toLowerCase(),
+        );
+        if (selectedIndex >= 0) {
+          selectedInterviewSkills.splice(selectedIndex, 1);
+        } else if (selectedInterviewSkills.length >= 5) {
+          questionGenerationStatus = "Choose no more than five skills.";
+          questionGenerationError = true;
+          render();
+          return;
+        } else {
+          selectedInterviewSkills.push(skill);
+        }
+        generatedInterviewQuestions = [];
+        topicIndex = 0;
+        questionGenerationStatus = "";
+        questionGenerationError = false;
+        render();
+      }),
+  );
+  if ($("#custom-skill"))
+    $("#custom-skill").oninput = () => {
+      customSkillDraft = $("#custom-skill").value;
+    };
+  if ($("#add-custom-skill"))
+    $("#add-custom-skill").onclick = () => {
+      const skill = customSkillDraft.trim();
+      if (!skill) {
+        questionGenerationStatus = "Enter a skill before adding it.";
+        questionGenerationError = true;
+        render();
+        return;
+      }
+      if (skill.length > 50) {
+        questionGenerationStatus = "Keep each skill to 50 characters or fewer.";
+        questionGenerationError = true;
+        render();
+        return;
+      }
+      if (
+        selectedInterviewSkills.some(
+          (selectedSkill) =>
+            selectedSkill.toLowerCase() === skill.toLowerCase(),
+        )
+      ) {
+        questionGenerationStatus = "That skill is already selected.";
+        questionGenerationError = true;
+        render();
+        return;
+      }
+      if (selectedInterviewSkills.length >= 5) {
+        questionGenerationStatus = "Choose no more than five skills.";
+        questionGenerationError = true;
+        render();
+        return;
+      }
+      selectedInterviewSkills.push(skill);
+      generatedInterviewQuestions = [];
+      topicIndex = 0;
+      customSkillDraft = "";
+      questionGenerationStatus = "";
+      questionGenerationError = false;
+      render();
+    };
+  if ($("#generate-interview"))
+    $("#generate-interview").onclick = async () => {
+      const requestedRound = round;
+      const requestedSkills = [...selectedInterviewSkills];
+      isGeneratingInterviewQuestions = true;
+      questionGenerationStatus = "Generating questions for your selected skills…";
+      questionGenerationError = false;
+      render();
+      try {
+        if (!usesFirebaseAuth)
+          throw new Error(
+            "Configure Firebase to enable AI-generated interview questions.",
+          );
+        const result = await firebaseAuth.generateInterviewQuestions(
+          requestedRound,
+          requestedSkills,
+        );
+        if (!Array.isArray(result?.questions) || result.questions.length !== 4)
+          throw new Error("The AI did not return four valid interview questions.");
+        generatedInterviewQuestions = result.questions;
+        topicIndex = 0;
+        questionGenerationStatus =
+          "Your four skill-based questions are ready. Choose one to practise.";
+      } catch (failure) {
+        questionGenerationStatus = `Could not generate questions. ${failure?.message || "Please try again."}`;
+        questionGenerationError = true;
+      } finally {
+        isGeneratingInterviewQuestions = false;
+        render();
+      }
+    };
   document.querySelectorAll("[data-question]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -812,8 +961,14 @@ async function evaluate() {
       ? "You included an outcome or learning cue. Make the result specific."
       : "Finish with what changed, what you achieved, or what you learned.",
   ];
-  let q =
-    route === "interview" ? questions[round][topicIndex] : topics[topicIndex];
+  const q =
+    route === "interview"
+      ? generatedInterviewQuestions[topicIndex]
+      : topics[topicIndex];
+  if (route === "interview" && !q) {
+    toast("Generate interview questions from your selected skills first.");
+    return;
+  }
   const session = {
     type: route === "interview" ? "Interview" : "Speaking",
     question: q,

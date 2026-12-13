@@ -119,11 +119,15 @@ The #login and #signup screens are available before sign-in.
 
 - Navigation, typed answers, interview question selection, a score chart, and a
   seven-day checklist work.
+- Mock interview questions can be generated for HR, Internship, or Technical
+  rounds from up to five selected or custom skills.
 - Voice input uses browser speech recognition when supported and permitted.
 - Feedback is rule-based: length, punctuation, and keywords. It cannot judge
   factual correctness, spoken fluency, relevance or hiring readiness.
 - Hindi Bridge uses Gemini through Firebase AI Logic to translate free text
   into English. Source language detection is automatic; text is sent to Google.
+- Mock interview generation also uses Gemini through Firebase AI Logic;
+  selected skills are sent to Google to generate four questions.
 - Communication DNA displays an explicitly labelled illustrative profile.
 - Growth Plan uses a fixed seven-day template with your chosen goal.
 - With Firebase configured, email/password and Google authentication use
@@ -134,11 +138,13 @@ The #login and #signup screens are available before sign-in.
   devices and clearing browser storage removes them. Do not reuse another
   service's password in demo mode.
 
-## 9. Enable Hindi Bridge AI translation
+## 9. Enable Gemini AI features
 
-The Hindi Bridge uses Gemini through Firebase AI Logic's Gemini Developer API.
-The selected `gemini-4-hydrogen` model currently has a no-billing tier, subject
-to Google's quotas and availability. Text is sent to Google for translation.
+Hindi Bridge translation and skill-based interview questions use Gemini through
+Firebase AI Logic's Gemini Developer API. The selected `gemini-4-hydrogen`
+model currently has a no-billing tier, subject to Google's quotas and
+availability. Text submitted for translation and selected interview skills are
+sent to Google for processing.
 
 1. From the project folder, provision Firebase AI Logic for the configured
    Firebase project:
@@ -151,17 +157,19 @@ to Google's quotas and availability. Text is sent to Google for translation.
    reCAPTCHA Enterprise provider and put its public site key in `appCheckSiteKey`
    in `firebase-config.js`. Local development uses a debug token instead.
 3. Ensure App Check enforcement is enabled for Firebase AI Logic in the Firebase
-   Console. Reload the app, sign in, and use Hindi Bridge. The app accepts up to
-   3,000 characters per translation.
+   Console. Reload the app, sign in, then use Hindi Bridge or generate interview
+   questions from the Mock Interview page.
 
 On `localhost` and `127.0.0.1`, the app enables App Check debug mode
-automatically. On the first translation request, copy the debug token printed
+automatically. On the first AI request, copy the debug token printed
 in the browser console and register it in Firebase Console under **Security >
 App Check > Apps > Manage debug tokens**, then retry. Never commit a debug
 token or add localhost to a production reCAPTCHA key. For other domains, set
 the real reCAPTCHA Enterprise site key in `firebase-config.js`. App Check is
 required; without a registered debug token or production site key, AI requests
 will fail.
+Mock interviews accept one to five skills and generate four questions per
+request.
 
 ## 10. Next stage for the full AI project
 
