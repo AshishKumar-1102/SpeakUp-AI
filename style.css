@@ -101,16 +101,11 @@ header {
   line-height: 1;
 }
 .brand-icon {
-  display: grid;
-  place-items: center;
-  width: 37px;
-  height: 37px;
+  display: block;
+  width: 42px;
+  height: 42px;
   margin-right: 5px;
-  background: linear-gradient(135deg, #30283e, #8a76aa);
-  border-radius: 50%;
-  color: white;
-  font-family: Georgia;
-  font-size: 25px;
+  object-fit: contain;
 }
 .brand-ai {
   color: #cba2b6;
